@@ -12,7 +12,7 @@ const LOGIN: Record<Role, string> = { admin: '/admin/login', referee: '/arbitre/
 function secret(): string {
   const s = process.env.SESSION_SECRET;
   if (s && s.length >= 32) return s;
-  if (process.env.NODE_ENV !== 'production' && process.env.E8TO8_STORE === 'memory') return 'dev-only-secret-dev-only-secret-dev-only';
+  if (process.env.E8TO8_STORE === 'memory' && (process.env.NODE_ENV !== 'production' || process.env.E8TO8_LOCAL_BUILD === '1')) return 'dev-only-secret-dev-only-secret-dev-only';
   throw new Error("Variable d'environnement manquante : SESSION_SECRET");
 }
 

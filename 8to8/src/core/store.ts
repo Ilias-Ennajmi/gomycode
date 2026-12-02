@@ -30,7 +30,9 @@ const g = globalThis as { __e8store?: Store };
 
 export function getStore(): Store {
   if (g.__e8store) return g.__e8store;
-  const memory = process.env.E8TO8_STORE === 'memory' && process.env.NODE_ENV !== 'production';
+  // Le magasin local ne sert qu'à développer. `E8TO8_LOCAL_BUILD=1` l'autorise aussi pour essayer
+  // sur son poste la version compilée (`next build && next start`) ; à ne jamais définir en ligne.
+  const memory = process.env.E8TO8_STORE === 'memory' && (process.env.NODE_ENV !== 'production' || process.env.E8TO8_LOCAL_BUILD === '1');
   g.__e8store = memory ? new MemoryStore('.data/dev.json') : new RpcStore();
   return g.__e8store;
 }
