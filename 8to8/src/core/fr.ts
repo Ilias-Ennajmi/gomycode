@@ -95,4 +95,18 @@ export const fr = {
     loading: 'Chargement…',
     anomaly: { lower: 'Chiffre plus bas que le précédent', speed: 'Vitesse inhabituelle', jump: 'Très grand écart', twoDevices: 'Saisi sur deux appareils en même temps' },
   },
+  screen: {
+    ranking: 'Le classement',
+    remaining: 'Temps restant',
+    startsIn: 'Départ dans',
+    paused: 'Course en pause',
+    finished: 'Course terminée',
+    waiting: 'En attente du départ',
+    leader: 'en tête',
+    gap: (km: string) => `à ${km} km`,
+    tie: 'à égalité',
+    teamPaused: 'tapis en pause',
+    noTeams: 'Les équipes arrivent bientôt',
+    hours: (n: number) => `${n} h`,
+  },
 } as const;
