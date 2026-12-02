@@ -161,3 +161,36 @@ export function QrCard() {
     </section>
   );
 }
+
+/** Le sprint de l'heure : qui a le plus couru depuis le début de l'heure en cours, et qui a gagné les précédentes. */
+export function HourRace({ snapshot }: P) {
+  const { current, wins } = snapshot.hours;
+  const team = (id: string) => snapshot.teams.find((t) => t.id === id);
+  const top = Math.max(1, ...(current?.rows.map((r) => r.dam) ?? []));
+  const winners = Object.entries(wins).sort((a, b) => b[1] - a[1]);
+  return (
+    <section className="w">
+      <h3>{W.hourRace}</h3>
+      {!current ? <p className="w-empty">{W.soon}</p> : (
+        <>
+          <p className="w-hour">{W.hourNow(current.hour)}</p>
+          <ol className="w-sprint">
+            {current.rows.map((r) => (
+              <li key={r.teamId} style={{ '--team': team(r.teamId)?.color ?? '#fff', '--share': r.dam / top } as React.CSSProperties}>
+                <b>{team(r.teamId)?.name}</b>
+                <span className="num">{formatKm(r.dam)}</span>
+                <i />
+              </li>
+            ))}
+          </ol>
+          {winners.length > 0 && (
+            <p className="w-wins">
+              <span>{W.hourWins}</span>
+              {winners.map(([id, n]) => <em key={id} style={{ background: team(id)?.color }} className="num">{team(id)?.name} · {n}</em>)}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

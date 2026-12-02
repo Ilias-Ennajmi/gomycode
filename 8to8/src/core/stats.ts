@@ -23,7 +23,7 @@ export function ranking(race: Race, teams: Team[]): RankRow[] {
 export type Moment = {
   id: string;
   at: number;
-  kind: 'overtake' | 'teamMilestone' | 'eventMilestone' | 'hour' | 'finalHour';
+  kind: 'overtake' | 'teamMilestone' | 'eventMilestone' | 'hour' | 'finalHour' | 'hourWin';
   teamId?: Id;
   otherTeamId?: Id;
   dam?: number;
@@ -63,6 +63,11 @@ export function moments(settings: Settings, teams: Team[], race: Race, now: numb
       }
     }
     combined += c.dam;
+  }
+
+  for (const h of hourBoards(race, teams, now).done) {
+    const top = h.rows[0];
+    if (h.settledAt !== null && top && top.dam > 0) out.push({ id: `hw:${h.hour}`, at: h.settledAt, kind: 'hourWin', teamId: top.teamId, dam: top.dam, hour: h.hour });
   }
 
   if (race.startedAt !== null) {
@@ -202,4 +207,74 @@ export function records(race: Race): Records {
     }
   }
   return { longestStint, fastestStint, mostStints };
+}
+
+export type HourBoard = { hour: number; rows: { teamId: Id; dam: number }[] };
+
+/**
+ * Le sprint de l'heure : la distance de chaque équipe heure par heure, pour donner à gagner autre chose
+ * que le total. Un relevé à cheval sur deux heures est réparti au prorata du temps. Une heure n'est
+ * acquise (`settledAt`) que lorsque chaque équipe en course a un relevé postérieur à sa fin : avant,
+ * il manque encore des kilomètres.
+ */
+export function hourBoards(race: Race, teams: Team[], now: number): { current: HourBoard | null; done: (HourBoard & { settledAt: number | null })[]; wins: Record<Id, number> } {
+  const start = race.startedAt;
+  if (start === null) return { current: null, done: [], wins: {} };
+  const count = Math.max(1, Math.ceil((race.endAt - start) / HOUR));
+  const active = teams.filter((t) => !t.archived);
+  const sums = Array.from({ length: count }, () => new Map<Id, number>(active.map((t) => [t.id, 0])));
+
+  for (const c of race.credits) {
+    if (c.adjust || !sums[0].has(c.teamId)) continue;
+    const from = Math.min(Math.max(c.from, start), race.endAt);
+    const to = Math.min(Math.max(c.at, from), race.endAt);
+    if (to === from) {
+      const h = Math.min(count - 1, Math.max(0, Math.floor((to - start - 1) / HOUR)));
+      sums[h].set(c.teamId, (sums[h].get(c.teamId) ?? 0) + c.dam);
+      continue;
+    }
+    for (let h = Math.floor((from - start) / HOUR); h < count && start + h * HOUR < to; h++) {
+      const overlap = Math.min(to, start + (h + 1) * HOUR) - Math.max(from, start + h * HOUR);
+      if (overlap > 0) sums[h].set(c.teamId, (sums[h].get(c.teamId) ?? 0) + (c.dam * overlap) / (to - from));
+    }
+  }
+
+  // Heures des relevés par équipe, pour savoir quand une heure est complète.
+  const readings = new Map<Id, number[]>();
+  for (const a of race.effective) {
+    if (a.kind !== 'reading' || a.voided) continue;
+    const list = readings.get(a.teamId) ?? [];
+    list.push(a.at);
+    readings.set(a.teamId, list);
+  }
+  const running = active.filter((t) => (readings.get(t.id)?.length ?? 0) > 0);
+
+  const board = (h: number): HourBoard => ({
+    hour: h + 1,
+    rows: active
+      .map((t) => ({ teamId: t.id, dam: Math.round(sums[h].get(t.id) ?? 0), sort: t.sort }))
+      .sort((a, b) => b.dam - a.dam || a.sort - b.sort)
+      .map(({ teamId, dam }) => ({ teamId, dam })),
+  });
+
+  const elapsed = Math.min(now, race.endAt) - start;
+  const done: (HourBoard & { settledAt: number | null })[] = [];
+  const wins: Record<Id, number> = {};
+  for (let h = 0; h < count && start + (h + 1) * HOUR <= Math.min(now, race.endAt); h++) {
+    const end = start + (h + 1) * HOUR;
+    let settledAt: number | null = running.length > 0 ? 0 : null;
+    for (const t of running) {
+      const first = (readings.get(t.id) as number[]).find((at) => at >= end);
+      if (first === undefined) {
+        settledAt = null;
+        break;
+      }
+      settledAt = Math.max(settledAt as number, first);
+    }
+    const b = board(h);
+    done.push({ ...b, settledAt });
+    if (settledAt !== null && b.rows[0] && b.rows[0].dam > 0) wins[b.rows[0].teamId] = (wins[b.rows[0].teamId] ?? 0) + 1;
+  }
+  const current = now < race.endAt && elapsed >= 0 ? board(Math.min(count - 1, Math.floor(elapsed / HOUR))) : null;
+  return { current, done, wins };
 }

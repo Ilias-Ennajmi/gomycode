@@ -6,6 +6,7 @@ import { formatKm } from '@/core/km';
 import type { PublicSnapshot } from '@/core/snapshot';
 import { freshMoments, type Moment } from '@/core/stats';
 import { clock } from '@/client/clock';
+import { Avatar } from '../Avatar';
 
 const M = fr.screen.m;
 const MOMENT_MS = 6000;
@@ -22,6 +23,7 @@ function momentText(m: Moment, s: PublicSnapshot): { text: string; color?: strin
     case 'eventMilestone': return { text: M.eventMilestone(Math.round((m.dam ?? 0) / 100)) };
     case 'hour': return { text: M.hour(m.hour ?? 0) };
     case 'finalHour': return { text: M.finalHour };
+    case 'hourWin': return a ? { text: M.hourWin(a.name, m.hour ?? 0, formatKm(m.dam ?? 0)), color: a.color } : null;
   }
 }
 
@@ -52,6 +54,47 @@ export function Moments({ snapshot }: { snapshot: PublicSnapshot }) {
   return (
     <div className="moment" key={current.id} data-kind={current.kind} style={{ '--team': shown.color ?? 'var(--volt)' } as React.CSSProperties} role="status">
       <p>{shown.text}</p>
+    </div>
+  );
+}
+
+const ARRIVAL_MS = 5000;
+
+/** Carte d'arrivée : quand un coureur monte sur le tapis, sa photo, son nom et son compteur, cinq secondes. */
+export function Arrivals({ snapshot }: { snapshot: PublicSnapshot }) {
+  const prev = useRef<Map<string, string | null> | null>(null);
+  const [queue, setQueue] = useState<{ key: string; teamId: string; runnerId: string }[]>([]);
+
+  useEffect(() => {
+    const now = new Map(snapshot.teams.map((t) => [t.id, t.currentRunnerId]));
+    const before = prev.current;
+    prev.current = now;
+    if (before === null || snapshot.startedAt === null) return;
+    const fresh = snapshot.teams
+      // Un relais qui vient d'être saisi, pas une correction d'il y a une heure.
+      .filter((t) => t.currentRunnerId && before.get(t.id) !== t.currentRunnerId && t.lastReadingAt !== null && clock.now() - t.lastReadingAt < 90_000)
+      .map((t) => ({ key: `${t.id}-${t.lastReadingAt}`, teamId: t.id, runnerId: t.currentRunnerId as string }));
+    if (fresh.length > 0) setQueue((q) => [...q, ...fresh].slice(-6));
+  }, [snapshot.teams, snapshot.startedAt]);
+
+  const current = queue[0];
+  useEffect(() => {
+    if (!current) return;
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), ARRIVAL_MS);
+    return () => clearTimeout(t);
+  }, [current]);
+
+  const team = snapshot.teams.find((t) => t.id === current?.teamId);
+  const runner = snapshot.runners.find((r) => r.id === current?.runnerId);
+  if (!current || !team || !runner) return null;
+  return (
+    <div className="arrival" key={current.key} style={{ '--team': team.color } as React.CSSProperties} role="status">
+      <Avatar photoId={runner.photoId} firstName={runner.firstName} lastName={runner.lastName} color={team.color} size={132} />
+      <div>
+        <span>{fr.screen.w.arriving} · {team.name}</span>
+        <b>{runner.firstName} {runner.lastName}</b>
+        <em className="num">{formatKm(runner.dam)} {fr.common.km}</em>
+      </div>
     </div>
   );
 }

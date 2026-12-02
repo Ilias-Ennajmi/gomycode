@@ -294,3 +294,15 @@
   .panel-actions, .sheet-actions { grid-template-columns: 1fr; }
   .panel-head h1 { font-size: 36px; }
 }
+
+.time-form { display: grid; gap: 16px; }
+.time-form input {
+  height: 96px;
+  padding: 0 20px;
+  border: 2px solid rgb(255 255 255 / 0.2);
+  border-radius: 16px;
+  background: var(--navy-deep);
+  color: var(--white);
+  font: 800 56px/1 var(--display);
+  color-scheme: dark;
+}

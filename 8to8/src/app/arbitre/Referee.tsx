@@ -8,7 +8,7 @@ import { fr } from '@/core/fr';
 import { checkReading } from '@/core/guards';
 import { formatDuration, formatKm, parseKm } from '@/core/km';
 import { computeRace, type EffectiveAction, type TeamRace } from '@/core/race';
-import { formatClock } from '@/core/time';
+import { formatClock, withClockTime } from '@/core/time';
 import type { Action, ActionPayload, Id, NewAction, RaceData, Runner, Team } from '@/core/types';
 import { Avatar, inkOn } from '../Avatar';
 import { Keypad } from './Keypad';
@@ -19,6 +19,7 @@ const DATA_KEY = 'e8_data';
 const DEVICE_KEY = 'e8_device';
 const POLL_MS = 2000;
 const UNDO_MS = 30_000;
+const NEXT_KEY = 'e8_next';
 
 type Purpose = 'switch' | 'first' | 'update' | 'final' | 'reset';
 type Sheet =
@@ -30,6 +31,8 @@ type Sheet =
   | { step: 'history'; teamId: Id }
   | { step: 'editDam'; teamId: Id; target: Id; current: number }
   | { step: 'editRunner'; teamId: Id; target: Id }
+  | { step: 'editTime'; teamId: Id; target: Id; current: number }
+  | { step: 'plan'; teamId: Id }
   | { step: 'ask'; title: string; text: string; yes: string; danger?: boolean; onYes: () => void };
 
 const uid = () =>
@@ -197,6 +200,21 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const [selected, setSelected] = useState<Id | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [undo, setUndo] = useState<{ id: Id; until: number } | null>(null);
+  // Prochain coureur annoncé par chaque équipe : préparé à l'avance, il ne reste qu'à saisir le chiffre au relais.
+  const [next, setNext] = useState<Record<Id, Id>>({});
+  useEffect(() => setNext(readJson<Record<Id, Id>>(NEXT_KEY) ?? {}), []);
+  const plan = (teamId: Id, runnerId: Id | null) =>
+    setNext((cur) => {
+      const copy = { ...cur };
+      if (runnerId) copy[teamId] = runnerId;
+      else delete copy[teamId];
+      try {
+        localStorage.setItem(NEXT_KEY, JSON.stringify(copy));
+      } catch {
+        // Sans stockage, le choix reste valable jusqu'au rechargement.
+      }
+      return copy;
+    });
 
   const teams = useMemo(() => (data ? data.teams.filter((t) => !t.archived).sort((a, b) => a.sort - b.sort) : []), [data]);
   const race = useMemo(() => {
@@ -231,6 +249,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
 
   const record = (p: ActionPayload) => {
     const id = act(p);
+    if (p.kind === 'reading' && next[p.teamId] === p.runnerId) plan(p.teamId, null);
     setUndo({ id, until: Date.now() + UNDO_MS });
     setSheet(null);
   };
@@ -356,6 +375,9 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               }}
               onPause={() => act({ kind: race.teams[team.id].paused ? 'resume' : 'pause', teamId: team.id })}
               onHistory={() => setSheet({ step: 'history', teamId: team.id })}
+              planned={next[team.id] !== race.teams[team.id].currentRunnerId ? runnersOf(team.id).find((r) => r.id === next[team.id]) : undefined}
+              onPlan={() => setSheet({ step: 'plan', teamId: team.id })}
+              onSwitchPlanned={(runnerId) => setSheet({ step: 'keypad', teamId: team.id, runnerId, purpose: 'switch' })}
             />
           )}
         </div>
@@ -465,6 +487,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                   anomalies={race.teams[sheet.teamId].anomalies}
                   onEditDam={(a) => setSheet({ step: 'editDam', teamId: sheet.teamId, target: a.id, current: a.kind === 'reading' ? a.dam : 0 })}
                   onEditRunner={(a) => setSheet({ step: 'editRunner', teamId: sheet.teamId, target: a.id })}
+                  onEditTime={(a) => setSheet({ step: 'editTime', teamId: sheet.teamId, target: a.id, current: a.at })}
                   onVoid={(a) => ask(T.voidAsk, T.voidText, T.voidYes, () => act({ kind: 'void', target: a.id }), true)}
                 />
                 {!locked && race.teams[sheet.teamId].currentRunnerId && (
@@ -479,6 +502,45 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               <>
                 <SheetHead title={T.editDam} sub={`${formatKm(sheet.current)} ${fr.common.km}`} onClose={() => setSheet({ step: 'history', teamId: sheet.teamId })} />
                 <Keypad hint={null} onSubmit={(dam) => { act({ kind: 'edit', target: sheet.target, dam }); setSheet({ step: 'history', teamId: sheet.teamId }); }} />
+              </>
+            )}
+
+            {sheet.step === 'editTime' && (
+              <>
+                <SheetHead title={T.editTime} sub={T.editTimeHint} onClose={() => setSheet({ step: 'history', teamId: sheet.teamId })} />
+                <form
+                  className="time-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const at = withClockTime(sheet.current, String(new FormData(e.currentTarget).get('time') ?? ''));
+                    if (at === null) return;
+                    act({ kind: 'edit', target: sheet.target, newAt: at });
+                    setSheet({ step: 'history', teamId: sheet.teamId });
+                  }}
+                >
+                  <input name="time" type="time" step={1} defaultValue={formatClock(sheet.current)} required aria-label={T.editTime} />
+                  <button className="btn btn-accent btn-big">{fr.common.confirm}</button>
+                </form>
+              </>
+            )}
+
+            {sheet.step === 'plan' && (
+              <>
+                <SheetHead title={T.planTitle} onClose={() => setSheet(null)} />
+                <div className="runner-grid">
+                  {runnersOf(sheet.teamId).map((r) => {
+                    const isCurrent = r.id === race.teams[sheet.teamId].currentRunnerId;
+                    return (
+                      <button key={r.id} className="runner-pick" disabled={isCurrent} onClick={() => { plan(sheet.teamId, r.id); setSheet(null); }}>
+                        <Avatar photoId={r.photoId} firstName={r.firstName} lastName={r.lastName} color={teamColor(teams, sheet.teamId)} size={72} />
+                        <strong>{r.firstName}</strong>
+                        <span>{r.lastName}</span>
+                        {isCurrent && <small>{T.onTreadmill}</small>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {next[sheet.teamId] && <button className="btn btn-ghost btn-wide" onClick={() => { plan(sheet.teamId, null); setSheet(null); }}>{T.planClear}</button>}
               </>
             )}
 
@@ -538,6 +600,7 @@ function SheetHead({ title, sub, onClose }: { title: string; sub?: string; onClo
 function TeamPanel(p: {
   team: Team; R: TeamRace; current?: Runner; stint: number; hasRunners: boolean; locked: boolean; afterEnd: boolean; finalDone: boolean;
   onSwitch: () => void; onUpdate: (purpose: 'update' | 'final') => void; onPause: () => void; onHistory: () => void;
+  planned?: Runner; onPlan: () => void; onSwitchPlanned: (runnerId: Id) => void;
 }) {
   const { team, R, current } = p;
   const first = R.lastDam === null;
@@ -584,10 +647,16 @@ function TeamPanel(p: {
           {p.afterEnd && !first ? (
             <button className="btn btn-accent btn-big" onClick={() => p.onUpdate('final')}>{p.finalDone ? `${T.finalDone} ✓` : T.final}</button>
           ) : (
-            <button className="btn btn-accent btn-big" disabled={!p.hasRunners} onClick={p.onSwitch}>{first ? T.first : T.switch}</button>
+            <button className="btn btn-accent btn-big" disabled={!p.hasRunners} onClick={() => (p.planned && !first ? p.onSwitchPlanned(p.planned.id) : p.onSwitch())}>
+              {first ? T.first : p.planned ? T.switchTo(p.planned.firstName) : T.switch}
+            </button>
           )}
           {!first && !p.afterEnd && <button className="btn btn-solid btn-big" onClick={() => p.onUpdate('update')}>{T.update}</button>}
           {!first && p.afterEnd && <button className="btn btn-solid btn-big" onClick={p.onSwitch}>{T.switch}</button>}
+          {!first && !p.afterEnd && (
+            <button className="btn btn-ghost" onClick={p.onPlan}>{p.planned ? T.planChange(p.planned.firstName) : T.planButton}</button>
+          )}
+          {!first && !p.afterEnd && p.planned && <button className="btn btn-ghost" onClick={p.onSwitch}>{T.switchOther}</button>}
           {!first && <button className="btn btn-ghost" onClick={p.onPause}>{R.paused ? T.resumeTeam : T.pauseTeam}</button>}
           <button className="btn btn-ghost" onClick={p.onHistory}>{T.history}</button>
         </div>
@@ -599,7 +668,7 @@ function TeamPanel(p: {
 
 function History(p: {
   readings: EffectiveAction[]; runnerName: (id: Id) => string; pendingIds: Set<Id>; locked: boolean;
-  anomalies: TeamRace['anomalies']; onEditDam: (a: EffectiveAction) => void; onEditRunner: (a: EffectiveAction) => void; onVoid: (a: EffectiveAction) => void;
+  anomalies: TeamRace['anomalies']; onEditDam: (a: EffectiveAction) => void; onEditRunner: (a: EffectiveAction) => void; onEditTime: (a: EffectiveAction) => void; onVoid: (a: EffectiveAction) => void;
 }) {
   if (p.readings.length === 0) return <p className="sheet-text">{T.noReadings}</p>;
   const lastIndex = p.readings.length - 1;
@@ -627,6 +696,7 @@ function History(p: {
               <div className="history-actions">
                 <button className="btn btn-ghost btn-small" onClick={() => p.onEditDam(a)}>{T.editDam}</button>
                 <button className="btn btn-ghost btn-small" onClick={() => p.onEditRunner(a)}>{T.editRunner}</button>
+                <button className="btn btn-ghost btn-small" onClick={() => p.onEditTime(a)}>{T.editTime}</button>
                 <button className="btn btn-ghost btn-small" onClick={() => p.onVoid(a)}>{fr.common.cancel}</button>
               </div>
             )}

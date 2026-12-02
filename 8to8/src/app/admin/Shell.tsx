@@ -21,6 +21,7 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
           <Link href="/admin/reglages">{N.settings}</Link>
           <Link href="/admin/medias">{N.media}</Link>
           <Link href="/admin/regie">{N.director}</Link>
+          <Link href="/admin/telecommande">{N.remote}</Link>
           <Link href="/admin/repetition">{N.rehearsal}</Link>
           <span className="adm-sep" />
           <Link href="/dashboard">{N.dashboard}</Link>

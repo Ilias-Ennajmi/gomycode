@@ -44,3 +44,11 @@ export function offsetLabel(offsetMin: number = EVENT_OFFSET_MIN): string {
   const m = abs % 60;
   return `UTC${offsetMin < 0 ? '-' : '+'}${Math.floor(abs / 60)}${m ? `:${two(m)}` : ''}`;
 }
+
+/** Remplace l'heure d'un instant par "HH:MM" ou "HH:MM:SS", le même jour à l'heure de la course. */
+export function withClockTime(epoch: number, time: string, offsetMin: number = EVENT_OFFSET_MIN): number | null {
+  const t = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(time.trim());
+  if (!t || Number(t[1]) > 23 || Number(t[2]) > 59 || Number(t[3] ?? 0) > 59) return null;
+  const day = Math.floor((epoch + offsetMin * 60_000) / 86_400_000) * 86_400_000;
+  return day + (Number(t[1]) * 3600 + Number(t[2]) * 60 + Number(t[3] ?? 0)) * 1000 - offsetMin * 60_000;
+}

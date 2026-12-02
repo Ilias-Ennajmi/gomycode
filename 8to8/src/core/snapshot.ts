@@ -1,5 +1,5 @@
 import { computeRace, type Race } from './race';
-import { hourly, moments, ranking, records, runnerStats, type Moment, type Records } from './stats';
+import { hourBoards, hourly, moments, ranking, records, runnerStats, type HourBoard, type Moment, type Records } from './stats';
 import type { Id, Media, RaceData, Runner, Settings, Team } from './types';
 
 export type SnapTeam = Pick<Team, 'id' | 'name' | 'color' | 'logoId' | 'treadmill'> & {
@@ -33,6 +33,8 @@ export type PublicSnapshot = {
   hourly: ReturnType<typeof hourly>;
   media: Media[];
   combinedDam: number;
+  /** Le sprint de l'heure : l'heure en cours, et le nombre d'heures gagnées par équipe. */
+  hours: { current: HourBoard | null; wins: Record<Id, number> };
 };
 
 export function buildSnapshot(data: RaceData, now: number): PublicSnapshot {
@@ -43,6 +45,7 @@ export function buildSnapshot(data: RaceData, now: number): PublicSnapshot {
   const stats = new Map(runnerStats(race, runners).map((x) => [x.runnerId, x]));
   const shown = new Set(rows.map((r) => r.teamId));
   const shownTeams = teams.filter((t) => shown.has(t.id));
+  const hours = hourBoards(race, shownTeams, now);
 
   return {
     v: data.version,
@@ -75,5 +78,6 @@ export function buildSnapshot(data: RaceData, now: number): PublicSnapshot {
     hourly: hourly(race, shownTeams, now),
     media: [...data.media].sort((a, b) => a.sort - b.sort),
     combinedDam: rows.reduce((n, r) => n + Math.max(0, r.totalDam), 0),
+    hours: { current: hours.current, wins: hours.wins },
   };
 }

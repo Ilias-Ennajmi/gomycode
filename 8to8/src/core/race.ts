@@ -18,7 +18,7 @@ export type TeamRace = {
   anomalies: { actionId: Id; kind: AnomalyKind }[];
 };
 
-export type Credit = { at: number; teamId: Id; dam: number; actionId: Id; adjust: boolean };
+export type Credit = { at: number; /** Heure du relevé précédent : la distance a été courue entre `from` et `at`. */ from: number; teamId: Id; dam: number; actionId: Id; adjust: boolean };
 
 export type EffectiveAction = Action & { voided: boolean; edited: boolean };
 
@@ -154,7 +154,7 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
     for (const a of live) {
       if (a.kind === 'adjust' && a.teamId === teamId) {
         T.adjustDam += a.dam;
-        credits.push({ at: a.at, teamId, dam: a.dam, actionId: a.id, adjust: true });
+        credits.push({ at: a.at, from: a.at, teamId, dam: a.dam, actionId: a.id, adjust: true });
       }
       if (a.kind !== 'reading' || a.teamId !== teamId) continue;
 
@@ -184,7 +184,7 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
         if (credit > settings.maxJumpDam) T.anomalies.push({ actionId: a.id, kind: 'jump' });
 
         open.dam += credit;
-        if (credit > 0) credits.push({ at: a.at, teamId, dam: credit, actionId: a.id, adjust: false });
+        if (credit > 0) credits.push({ at: a.at, from: Math.min(prevAt, a.at), teamId, dam: credit, actionId: a.id, adjust: false });
         if (a.runnerId !== open.runnerId) {
           open.endAt = a.at;
           open = { runnerId: a.runnerId, startAt: a.at, endAt: null, dam: 0, runMs: 0, openingActionId: a.id };

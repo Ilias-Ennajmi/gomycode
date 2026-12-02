@@ -3,11 +3,31 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-/** Redemande la page au serveur à intervalle régulier, sans perdre le défilement. */
+/**
+ * Rafraîchit la page quand la course a changé. On ne demande au serveur que le numéro de version
+ * (réponse minuscule) ; la page entière n'est recalculée que s'il a bougé, ou une fois par minute
+ * pour les valeurs qui dépendent de l'heure.
+ */
 export function AutoRefresh({ ms }: { ms: number }) {
   const router = useRouter();
   useEffect(() => {
-    const t = setInterval(() => document.visibilityState === 'visible' && router.refresh(), ms);
+    let version: number | null = null;
+    let last = Date.now();
+    const t = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await fetch(`/api/state?v=${version ?? 0}`, { cache: 'no-store' });
+        const body = (await res.json()) as { v: number };
+        const changed = version !== null && body.v !== version;
+        version = body.v;
+        if (changed || Date.now() - last > 60_000) {
+          last = Date.now();
+          router.refresh();
+        }
+      } catch {
+        // Réseau coupé : on réessaie au prochain tour.
+      }
+    }, ms);
     return () => clearInterval(t);
   }, [router, ms]);
   return null;

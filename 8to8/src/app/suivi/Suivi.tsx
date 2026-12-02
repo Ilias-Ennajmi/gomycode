@@ -12,7 +12,7 @@ const S = fr.suivi;
 
 /** Le classement sur un téléphone : le chrono, les équipes, et les coureurs de l'équipe qu'on touche. */
 export function Suivi() {
-  const { data, stale } = usePoll<PublicSnapshot>('/api/state', 5000, 6);
+  const { data, stale } = usePoll<PublicSnapshot>('/api/state', 10_000, 6);
   const now = useNow(1000);
   const [open, setOpen] = useState<string | null>(null);
 
