@@ -1,0 +1,94 @@
+import { fr } from '@/core/fr';
+import { formatDuration, formatKm, formatPace } from '@/core/km';
+import { Flash, type FlashParams } from '../admin/Flash';
+import { addAdjustment } from './actions';
+import { AutoRefresh } from './AutoRefresh';
+import { Balance } from './Balance';
+import { loadDashboard } from './data';
+import { HourlyChart } from './HourlyChart';
+import { Timeline } from './Timeline';
+
+const D = fr.dash;
+
+export default async function Dashboard({ searchParams }: { searchParams: FlashParams }) {
+  const flash = await searchParams;
+  const d = await loadDashboard();
+  const { race, data, now } = d;
+  const from = race.startedAt ?? data.settings.startAt;
+  const elapsed = race.startedAt === null ? 0 : Math.min(now, race.endAt) - race.startedAt;
+  const combined = d.teams.reduce((n, t) => n + Math.max(0, t.totalDam), 0);
+  const name = (id: string | null) => {
+    const r = id ? d.runnerById.get(id) : undefined;
+    return r ? `${r.firstName} ${r.lastName}` : '—';
+  };
+
+  return (
+    <>
+      <AutoRefresh ms={5000} />
+      <h1>{D.title}</h1>
+      <Flash {...flash} />
+
+      <div className="tiles">
+        <div className="tile" data-status={race.status}>
+          <span>{data.settings.name}</span>
+          <strong>{D.status[race.status]}{race.locked ? ` · ${D.locked}` : ''}</strong>
+        </div>
+        <div className="tile"><span>{D.elapsed}</span><strong className="num">{formatDuration(elapsed)}</strong></div>
+        <div className="tile"><span>{D.remaining}</span><strong className="num">{formatDuration(race.endAt - now)}</strong></div>
+        <div className="tile"><span>{D.combined}</span><strong className="num">{formatKm(combined)} {fr.common.km}</strong></div>
+      </div>
+
+      <h2>{D.teams}</h2>
+      <div className="card table-wrap">
+        <table className="grid">
+          <thead>
+            <tr>
+              <th>{D.rank}</th><th>{D.team}</th><th className="r">{D.distance}</th><th className="r">{D.gap}</th><th className="r">{D.pace}</th>
+              <th className="r">{D.switches}</th><th className="r">{D.pausedTime}</th><th className="r">{D.adjustments}</th><th>{D.current}</th><th>{D.alerts}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.teams.map((t) => (
+              <tr key={t.teamId}>
+                <td className="num">{t.rank}</td>
+                <td><i className="dot" style={{ background: t.team.color }} />{t.team.name}</td>
+                <td className="r num strong">{formatKm(t.totalDam)}</td>
+                <td className="r num">{t.gapDam ? formatKm(t.gapDam) : '—'}</td>
+                <td className="r num">{formatPace(t.runDam, t.runMs)}</td>
+                <td className="r num">{t.switches}</td>
+                <td className="r num">{t.race.pausedMs ? formatDuration(t.race.pausedMs) : '—'}</td>
+                <td className="r num">{t.race.adjustDam ? formatKm(t.race.adjustDam) : '—'}</td>
+                <td>{t.race.paused ? fr.referee.teamPaused : name(t.race.currentRunnerId)}</td>
+                <td>{t.race.anomalies.length > 0 ? [...new Set(t.race.anomalies.map((a) => fr.referee.anomaly[a.kind]))].join(', ') : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>{D.curve}</h2>
+      <HourlyChart from={from} to={race.endAt} series={d.teams.map((t) => ({ id: t.teamId, name: t.team.name, color: t.team.color, points: d.curves.find((c) => c.teamId === t.teamId)?.points ?? [] }))} />
+
+      <h2>{D.balance}</h2>
+      <p className="muted">{D.balanceNote(data.settings.balance.maxSharePct)}</p>
+      <Balance d={d} />
+
+      <h2>{D.timeline}</h2>
+      <Timeline d={d} />
+
+      <h2 id="ajustement">{D.adjust}</h2>
+      <form action={addAdjustment} className="card form">
+        <label className="f">
+          {D.team}
+          <select name="teamId" required defaultValue="">
+            <option value="" disabled>—</option>
+            {d.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.team.name}</option>)}
+          </select>
+        </label>
+        <label className="f">{D.adjustKm}<input name="km" required inputMode="text" /></label>
+        <label className="f f-wide">{D.adjustReason}<input name="reason" required maxLength={200} /></label>
+        <div className="form-foot f-wide"><button className="b b-main">{D.adjustAdd}</button></div>
+      </form>
+    </>
+  );
+}
