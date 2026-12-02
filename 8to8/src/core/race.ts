@@ -18,6 +18,8 @@ export type TeamRace = {
   anomalies: { actionId: Id; kind: AnomalyKind }[];
 };
 
+export type Credit = { at: number; teamId: Id; dam: number; actionId: Id; adjust: boolean };
+
 export type EffectiveAction = Action & { voided: boolean; edited: boolean };
 
 export type Race = {
@@ -27,6 +29,8 @@ export type Race = {
   locked: boolean;
   globalPaused: boolean;
   teams: Record<Id, TeamRace>;
+  /** Chaque gain (ou ajustement) de distance, dans l'ordre du temps. */
+  credits: Credit[];
   /** Actions triées par heure puis par ordre d'arrivée, corrections appliquées. */
   effective: EffectiveAction[];
 };
@@ -129,6 +133,7 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
   };
 
   const out: Record<Id, TeamRace> = {};
+  const credits: Credit[] = [];
   for (const t of teams) out[t.id] = emptyTeam(t.id);
 
   const ids = new Set<Id>(teams.map((t) => t.id));
@@ -145,7 +150,10 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
     let prevAt = 0;
     let prevDevice = '';
     for (const a of live) {
-      if (a.kind === 'adjust' && a.teamId === teamId) T.adjustDam += a.dam;
+      if (a.kind === 'adjust' && a.teamId === teamId) {
+        T.adjustDam += a.dam;
+        credits.push({ at: a.at, teamId, dam: a.dam, actionId: a.id, adjust: true });
+      }
       if (a.kind !== 'reading' || a.teamId !== teamId) continue;
 
       if (open === null || T.lastDam === null) {
@@ -171,6 +179,7 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
         if (credit > settings.maxJumpDam) T.anomalies.push({ actionId: a.id, kind: 'jump' });
 
         open.dam += credit;
+        if (credit > 0) credits.push({ at: a.at, teamId, dam: credit, actionId: a.id, adjust: false });
         if (a.runnerId !== open.runnerId) {
           open.endAt = a.at;
           open = { runnerId: a.runnerId, startAt: a.at, endAt: null, dam: 0, runMs: 0, openingActionId: a.id };
@@ -193,5 +202,6 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
   const status: Race['status'] =
     locked || now >= endAt ? 'finished' : startedAt === null ? 'before' : global.open ? 'paused' : 'running';
 
-  return { status, startedAt, endAt, locked, globalPaused: global.open, teams: out, effective: eff };
+  credits.sort((a, b) => a.at - b.at);
+  return { status, startedAt, endAt, locked, globalPaused: global.open, teams: out, credits, effective: eff };
 }
