@@ -108,6 +108,11 @@ export async function saveSettings(form: FormData) {
     notRunAfterMin: form.get('notRunAfterMin'), minKm: form.get('minKm'),
   });
   if ('error' in patch) back('/admin/reglages', 'err', patch.error);
+  // Pendant une répétition les horaires affichés sont fictifs : on ne les enregistre pas comme les vrais.
+  if ((await getStore().load()).settings.rehearsal) {
+    delete patch.startAt;
+    delete patch.endAt;
+  }
   await getStore().saveSettings(patch);
   back('/admin/reglages', 'ok', E.saved);
 }

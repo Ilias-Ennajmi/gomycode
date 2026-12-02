@@ -204,4 +204,18 @@ export const fr = {
     title: 'Le classement en direct', tap: 'Touchez une équipe pour voir ses coureurs.', onTreadmill: 'sur le tapis', noRunners: 'Pas encore de coureurs.',
     loading: 'Chargement du classement…', stale: 'Connexion perdue. Dernières données affichées.',
   },
+  rehearsal: {
+    intro: "Remplit la course avec des relevés fictifs pour essayer l'écran, l'arbitrage et le tableau de bord avant le jour J. Les équipes et les coureurs ne changent pas.",
+    on: 'Une répétition est en cours. Les horaires affichés sont ceux de la répétition.',
+    fill: 'Lancer une répétition', where: 'Où en est la course fictive',
+    points: { before: 'Avant le départ (départ dans 3 minutes)', h1: 'Après 1 heure', h3: 'Après 3 heures', h6: 'Après 6 heures', h9: 'Après 9 heures', last: 'Dernière minute', done: 'Terminée' },
+    start: 'Remplir avec une course fictive',
+    blocked: 'La course contient déjà des relevés réels. Videz-la avant de lancer une répétition.',
+    needTeams: 'Il faut au moins une équipe avec des coureurs.',
+    wipe: 'Vider la course', wipeIntro: (n: number) => `Efface les ${n} actions du journal. Les équipes, les coureurs et les réglages restent. Après une répétition, les vrais horaires sont remis.`,
+    wipeType: (name: string) => `Pour confirmer, tapez le nom de la course : ${name}`,
+    wipeBad: "Le nom saisi ne correspond pas. Rien n'a été effacé.",
+    wiped: 'La course est vide.', filled: (n: number) => `Répétition lancée : ${n} actions fictives.`,
+    empty: 'Le journal est vide.',
+  },
 } as const;

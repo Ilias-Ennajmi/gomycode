@@ -49,6 +49,8 @@ export type Settings = {
   balance: { maxSharePct: number; notRunAfterMin: number; minDam: number };
   brand: { asicsId: Id | null; planetId: Id | null };
   rehearsal: boolean;
+  /** Pendant une répétition : les vrais horaires de la course, à remettre quand on la vide. */
+  realTimes?: { startAt: number; endAt: number } | null;
   screen: ScreenState;
 };
 
