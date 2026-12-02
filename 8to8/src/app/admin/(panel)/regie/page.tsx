@@ -1,0 +1,75 @@
+import { fr } from '@/core/fr';
+import { computeRace } from '@/core/race';
+import { getStore } from '@/core/store';
+import { backToLive, clearBanner, forceMedia, forceWidget, saveRotation, sendBanner, startPodium, stopPodium } from './actions';
+
+const R = fr.regie;
+const W = fr.screen.w;
+
+export default async function Regie() {
+  const data = await getStore().load();
+  const s = data.settings.screen;
+  const now = Date.now();
+  const finished = computeRace(data.settings, data.teams, data.actions, now).status === 'finished';
+  const media = [...data.media].sort((a, b) => a.sort - b.sort);
+  const bannerOn = s.banner && s.banner.until > now;
+
+  return (
+    <>
+      <h1>{fr.admin.nav.director}</h1>
+      <p className="muted">{R.intro}</p>
+
+      {s.forced && (
+        <form action={backToLive} className="flash" data-tone="warn">
+          {R.forced} : <strong>{s.forced.kind === 'widget' ? W[s.forced.key] : (media.find((m) => m.id === (s.forced as { id: string }).id)?.title || fr.admin.nav.media)}</strong>{' '}
+          <button className="b b-main">{R.live}</button>
+        </form>
+      )}
+
+      <h2>{R.rotation}</h2>
+      <div className="card">
+        <ul className="regie-rows">
+          {s.widgets.map((w) => (
+            <li key={w.key}>
+              <label className="check"><input form="rotation" type="checkbox" name={`on-${w.key}`} defaultChecked={w.on} /> {W[w.key]}</label>
+              <label className="inline"><input form="rotation" name={`sec-${w.key}`} defaultValue={w.seconds} inputMode="numeric" size={3} aria-label={`${W[w.key]} : ${R.seconds}`} /> {R.seconds}</label>
+              <form action={forceWidget}><input type="hidden" name="key" value={w.key} /><button className="b b-line" data-key={w.key}>{R.force}</button></form>
+            </li>
+          ))}
+        </ul>
+        <form id="rotation" action={saveRotation} className="form-foot"><button className="b b-main">{fr.common.save}</button></form>
+      </div>
+
+      <h2>{fr.admin.nav.media}</h2>
+      {media.length === 0 ? <p className="muted">{R.mediaNone}</p> : (
+        <ul className="media-list">
+          {media.map((m) => (
+            <li key={m.id} className="card">
+              {m.imageId ? <img src={`/img/${m.imageId}`} alt="" /> : <span className="media-video">▶</span>}
+              <div><strong>{m.title || fr.admin.media[m.kind]}</strong><span className="muted">{fr.admin.media[m.kind]}</span></div>
+              <form action={forceMedia}><input type="hidden" name="id" value={m.id} /><button className="b b-line">{R.fullMedia}</button></form>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2>{R.banner}</h2>
+      {bannerOn && (
+        <form action={clearBanner} className="flash" data-tone="warn">{R.bannerCurrent} <strong>{s.banner?.text}</strong> <button className="b b-main">{R.bannerClear}</button></form>
+      )}
+      <form action={sendBanner} className="card form">
+        <label className="f f-wide">{R.bannerText}<input name="text" maxLength={80} required /></label>
+        <label className="f">{R.bannerMinutes}<input name="minutes" defaultValue={2} inputMode="numeric" /></label>
+        <div className="form-foot"><button className="b b-main">{R.bannerSend}</button></div>
+      </form>
+
+      <h2>{R.podium}</h2>
+      <div className="card">
+        <p className="muted">{s.podiumAt ? R.podiumOn : R.podiumNote}</p>
+        {s.podiumAt
+          ? <form action={stopPodium}><button className="b b-line">{R.podiumStop}</button></form>
+          : <form action={startPodium}><button className="b b-main" disabled={!finished}>{R.podiumStart}</button></form>}
+      </div>
+    </>
+  );
+}

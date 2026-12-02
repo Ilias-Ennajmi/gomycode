@@ -128,3 +128,12 @@ small { color: #5b5d7c; font-weight: 400; }
   .runner-list li { grid-template-columns: 1fr; }
   .media-list li { grid-template-columns: 1fr; }
 }
+
+.regie-rows { list-style: none; margin: 0 0 12px; padding: 0; }
+.regie-rows li { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 8px 6px; border-bottom: 1px solid #eceef8; }
+@media (max-width: 640px) { .regie-rows li { grid-template-columns: 1fr; } }
+.check { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; cursor: pointer; }
+.check input { width: 22px; height: 22px; }
+.inline { display: inline-flex; align-items: center; gap: 8px; color: #5b5d7c; }
+.inline input { height: 40px; width: 64px; padding: 0 10px; border: 1.5px solid #b9bcd8; border-radius: 9px; }
+.flash .b { margin-left: 12px; min-height: 36px; }

@@ -41,6 +41,11 @@ export async function shrinkImage(file: File, mode: ShrinkMode): Promise<string>
       canvas.width = Math.round(img.naturalWidth * k);
       canvas.height = Math.round(img.naturalHeight * k);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (mode === 'picture') {
+        // Le JPEG n'a pas de transparence : un logo détouré se retrouverait sur fond noir.
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     }
   };

@@ -1,0 +1,151 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { fr } from '@/core/fr';
+import { formatKm } from '@/core/km';
+import type { PublicSnapshot } from '@/core/snapshot';
+import type { Moment } from '@/core/stats';
+
+const M = fr.screen.m;
+const MOMENT_MS = 6000;
+
+function momentText(m: Moment, s: PublicSnapshot): { text: string; color?: string } | null {
+  const team = (id?: string) => s.teams.find((t) => t.id === id);
+  const a = team(m.teamId);
+  switch (m.kind) {
+    case 'overtake': {
+      const b = team(m.otherTeamId);
+      return a && b ? { text: M.overtake(a.name, b.name), color: a.color } : null;
+    }
+    case 'teamMilestone': return a ? { text: M.teamMilestone(a.name, Math.round((m.dam ?? 0) / 100)), color: a.color } : null;
+    case 'eventMilestone': return { text: M.eventMilestone(Math.round((m.dam ?? 0) / 100)) };
+    case 'hour': return { text: M.hour(m.hour ?? 0) };
+    case 'finalHour': return { text: M.finalHour };
+  }
+}
+
+/** Temps forts : un à la fois, six secondes chacun. Rien de ce qui précède l'ouverture de la page n'est rejoué. */
+export function Moments({ snapshot }: { snapshot: PublicSnapshot }) {
+  const seen = useRef<Set<string> | null>(null);
+  const [queue, setQueue] = useState<Moment[]>([]);
+
+  useEffect(() => {
+    if (seen.current === null) {
+      seen.current = new Set(snapshot.moments.map((m) => m.id));
+      return;
+    }
+    const fresh = snapshot.moments.filter((m) => !seen.current!.has(m.id));
+    if (fresh.length === 0) return;
+    for (const m of fresh) seen.current.add(m.id);
+    setQueue((q) => [...q, ...fresh].slice(-5));
+  }, [snapshot.moments]);
+
+  const current = queue[0];
+  useEffect(() => {
+    if (!current) return;
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), MOMENT_MS);
+    return () => clearTimeout(t);
+  }, [current]);
+
+  const shown = current ? momentText(current, snapshot) : null;
+  if (!current || !shown) return null;
+  return (
+    <div className="moment" key={current.id} data-kind={current.kind} style={{ '--team': shown.color ?? 'var(--volt)' } as React.CSSProperties} role="status">
+      <p>{shown.text}</p>
+    </div>
+  );
+}
+
+export function Banner({ snapshot, now }: { snapshot: PublicSnapshot; now: number }) {
+  const b = snapshot.settings.screen.banner;
+  if (!b || b.until <= now) return null;
+  return <div className="banner" role="status"><p>{b.text}</p></div>;
+}
+
+/** Les dix dernières secondes, en plein écran. */
+export function FinalCountdown({ snapshot, now }: { snapshot: PublicSnapshot; now: number }) {
+  const left = snapshot.settings.endAt - now;
+  if (snapshot.startedAt === null || left <= 0 || left > 10_000) return null;
+  const n = Math.ceil(left / 1000);
+  return <div className="final" aria-hidden><span key={n} className="num">{n}</span></div>;
+}
+
+/** Média demandé en plein écran par la régie : image, logo ou vidéo (muette, en boucle). */
+export function FullMedia({ snapshot }: { snapshot: PublicSnapshot }) {
+  const f = snapshot.settings.screen.forced;
+  if (f?.kind !== 'media') return null;
+  const m = snapshot.media.find((x) => x.id === f.id);
+  if (!m) return null;
+  return (
+    <div className="fullmedia" data-kind={m.kind}>
+      {m.kind === 'video' ? <video src={m.url} autoPlay muted loop playsInline /> : <img src={`/img/${m.imageId}`} alt={m.title} />}
+    </div>
+  );
+}
+
+const STEP_MS = 4000;
+
+function confetti(canvas: HTMLCanvasElement, colors: string[]) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+  const bits = Array.from({ length: 220 }, () => ({
+    x: 960 + (Math.random() - 0.5) * 300, y: 420, vx: (Math.random() - 0.5) * 26, vy: -Math.random() * 26 - 6,
+    w: 10 + Math.random() * 14, h: 6 + Math.random() * 10, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  let raf = 0;
+  const t0 = performance.now();
+  const frame = (t: number) => {
+    ctx.clearRect(0, 0, 1920, 1080);
+    for (const b of bits) {
+      b.vy += 0.5;
+      b.vx *= 0.992;
+      b.x += b.vx;
+      b.y += b.vy;
+      b.r += b.vr;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.r);
+      ctx.fillStyle = b.c;
+      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      ctx.restore();
+    }
+    if (t - t0 < 7000) raf = requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, 1920, 1080);
+  };
+  raf = requestAnimationFrame(frame);
+  return () => cancelAnimationFrame(raf);
+}
+
+/** Podium : troisième, deuxième, puis le vainqueur, à quatre secondes d'intervalle. */
+export function Podium({ snapshot, now }: { snapshot: PublicSnapshot; now: number }) {
+  const at = snapshot.settings.screen.podiumAt;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const step = at === null ? -1 : Math.min(3, Math.floor((now - at) / STEP_MS) + 1);
+  const top = snapshot.teams.slice(0, 3);
+  const winner = top[0];
+
+  useEffect(() => {
+    if (step < 3 || !canvas.current || !winner) return;
+    return confetti(canvas.current, [winner.color, '#ffe600', '#ffffff']);
+  }, [step, winner?.id, winner?.color, winner]);
+
+  if (at === null || top.length === 0) return null;
+  // Ordre visuel : deuxième à gauche, vainqueur au centre, troisième à droite.
+  const slots = [top[1], top[0], top[2]];
+  const revealAt = [2, 3, 1];
+  return (
+    <div className="podium">
+      <h2>{fr.screen.podium}</h2>
+      <div className="podium-steps">
+        {slots.map((t, i) => t && (
+          <div key={t.id} className="podium-step" data-place={i === 1 ? 1 : i === 0 ? 2 : 3} data-shown={step >= revealAt[i]} style={{ '--team': t.color } as React.CSSProperties}>
+            <b>{t.name}</b>
+            <span className="num">{formatKm(t.totalDam)} km</span>
+            <i className="num">{t.rank}</i>
+          </div>
+        ))}
+      </div>
+      <canvas ref={canvas} width={1920} height={1080} />
+    </div>
+  );
+}

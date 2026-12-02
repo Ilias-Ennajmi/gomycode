@@ -108,6 +108,21 @@ export const fr = {
     teamPaused: 'tapis en pause',
     noTeams: 'Les équipes arrivent bientôt',
     hours: (n: number) => `${n} h`,
+    w: {
+      topRunners: 'Les plus gros compteurs', records: 'Records du jour', combined: 'Tous ensemble', hourly: 'La course heure par heure',
+      spotlight: "L'équipe", media: 'Nos partenaires',
+      longest: 'Plus long relais', fastest: 'Relais le plus rapide', most: 'Le plus de relais', stints: (n: number) => `${n} relais`,
+      combinedUnit: 'km parcourus', equals: "C'est la route", about: (km: number) => `environ ${km} km`, soon: 'Les premiers kilomètres arrivent',
+      noData: 'Bientôt',
+    },
+    m: {
+      overtake: (a: string, b: string) => `${a} passe devant ${b}`,
+      teamMilestone: (a: string, km: number) => `${a} franchit les ${km} km`,
+      eventMilestone: (km: number) => `${km} km parcourus tous ensemble`,
+      hour: (h: number) => (h === 1 ? 'Une heure de course' : `${h} heures de course`),
+      finalHour: 'Dernière heure',
+    },
+    podium: 'Le podium', follow: 'Suivez la course',
   },
   admin: {
     title: 'Back-office',
@@ -173,5 +188,15 @@ export const fr = {
     voided: 'annulé', edited: 'corrigé', empty: 'Rien pour le moment.',
     export: { readings: 'Relevés', stints: 'Relais', runners: 'Coureurs', teams: 'Équipes' },
     print: 'Imprimer', resultsTitle: 'Résultats', provisional: 'Classement provisoire', final: 'Classement final',
+  },
+  regie: {
+    intro: "Ce que montre l'écran public à droite du classement. Les changements arrivent à l'écran en deux secondes.",
+    rotation: 'Encarts en rotation', seconds: 'secondes', on: 'Affiché',
+    force: 'Afficher en continu', forced: 'Affiché en continu', live: 'Revenir à la rotation',
+    fullMedia: 'Plein écran', mediaNone: "Aucun média. Ajoutez-en dans l'onglet Médias.",
+    banner: 'Annonce', bannerText: "Texte de l'annonce", bannerMinutes: 'Durée (minutes)', bannerSend: "Afficher l'annonce", bannerClear: "Retirer l'annonce",
+    bannerCurrent: 'Annonce en cours :',
+    podium: 'Podium', podiumStart: 'Lancer le podium', podiumStop: 'Retirer le podium', podiumNote: 'Révèle le troisième, puis le deuxième, puis le vainqueur. Disponible une fois la course terminée.',
+    podiumOn: 'Le podium est affiché.',
   },
 } as const;
