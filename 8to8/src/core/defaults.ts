@@ -1,7 +1,7 @@
 import { wallToEpoch } from './time';
 import type { Settings, WidgetKey } from './types';
 
-const WIDGETS: WidgetKey[] = ['topRunners', 'records', 'combined', 'hourly', 'spotlight', 'media'];
+const WIDGETS: WidgetKey[] = ['topRunners', 'records', 'combined', 'hourly', 'spotlight', 'media', 'qr'];
 
 /** Samedi 19 décembre 2026, 8 h – 20 h, heure de Casablanca telle que la connaît la machine. */
 export const DEFAULT_SETTINGS: Settings = {

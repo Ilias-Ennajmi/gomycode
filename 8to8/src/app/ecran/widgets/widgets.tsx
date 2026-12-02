@@ -151,3 +151,13 @@ export function MediaSlot({ media, turn }: { media: Media[]; turn: number }) {
   const m = images[Math.floor(turn / 2) % Math.max(1, images.length)];
   return m ? <section className="w w-image"><img src={`/img/${m.imageId}`} alt={m.title} /></section> : null;
 }
+
+export function QrCard() {
+  return (
+    <section className="w w-qr">
+      <h3>{W.qr}</h3>
+      <img src="/qr" alt="" />
+      <p>{W.qrText}</p>
+    </section>
+  );
+}

@@ -333,3 +333,8 @@
   .rot, .moment, .final span { animation: none; }
   .podium-step { transition: none; }
 }
+
+.w-qr { align-items: center; text-align: center; }
+.w-qr h3 { align-self: flex-start; }
+.w-qr img { width: 340px; height: 340px; margin-top: 8px; }
+.w-qr p { margin: 22px 0 0; font: 600 32px/1.2 var(--display); max-width: 460px; }

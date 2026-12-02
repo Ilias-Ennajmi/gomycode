@@ -26,7 +26,7 @@ export type Runner = {
 
 export type Media = { id: Id; kind: 'image' | 'video' | 'sponsor'; title: string; imageId: Id | null; url: string; sort: number };
 
-export type WidgetKey = 'topRunners' | 'records' | 'combined' | 'hourly' | 'spotlight' | 'media';
+export type WidgetKey = 'topRunners' | 'records' | 'combined' | 'hourly' | 'spotlight' | 'media' | 'qr';
 
 export type ScreenState = {
   widgets: { key: WidgetKey; on: boolean; seconds: number }[];

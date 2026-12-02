@@ -110,7 +110,8 @@ export const fr = {
     hours: (n: number) => `${n} h`,
     w: {
       topRunners: 'Les plus gros compteurs', records: 'Records du jour', combined: 'Tous ensemble', hourly: 'La course heure par heure',
-      spotlight: "L'équipe", media: 'Nos partenaires',
+      spotlight: "L'équipe", media: 'Nos partenaires', qr: 'Sur votre téléphone',
+      qrText: 'Scannez pour suivre le classement et les coureurs en direct.',
       longest: 'Plus long relais', fastest: 'Relais le plus rapide', most: 'Le plus de relais', stints: (n: number) => `${n} relais`,
       combinedUnit: 'km parcourus', equals: "C'est la route", about: (km: number) => `environ ${km} km`, soon: 'Les premiers kilomètres arrivent',
       noData: 'Bientôt',
@@ -198,5 +199,9 @@ export const fr = {
     bannerCurrent: 'Annonce en cours :',
     podium: 'Podium', podiumStart: 'Lancer le podium', podiumStop: 'Retirer le podium', podiumNote: 'Révèle le troisième, puis le deuxième, puis le vainqueur. Disponible une fois la course terminée.',
     podiumOn: 'Le podium est affiché.',
+  },
+  suivi: {
+    title: 'Le classement en direct', tap: 'Touchez une équipe pour voir ses coureurs.', onTreadmill: 'sur le tapis', noRunners: 'Pas encore de coureurs.',
+    loading: 'Chargement du classement…', stale: 'Connexion perdue. Dernières données affichées.',
   },
 } as const;
