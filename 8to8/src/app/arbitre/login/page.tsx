@@ -1,0 +1,13 @@
+import { redirect } from 'next/navigation';
+import { fr } from '@/core/fr';
+import { hasRole } from '@/core/session';
+import { loginReferee } from '../../auth';
+import { LoginCard } from '../../LoginCard';
+
+export const metadata = { title: `${fr.login.refereeTitle}` };
+
+export default async function ArbitreLogin({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+  if (await hasRole('referee')) redirect('/arbitre');
+  const { err } = await searchParams;
+  return <LoginCard title={fr.login.refereeTitle} label={fr.login.pin} pin action={loginReferee} err={err} />;
+}
