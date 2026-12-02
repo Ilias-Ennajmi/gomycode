@@ -1,0 +1,37 @@
+import { wallToEpoch } from './time';
+import type { Settings, WidgetKey } from './types';
+
+const WIDGETS: WidgetKey[] = ['topRunners', 'records', 'combined', 'hourly', 'spotlight', 'media'];
+
+/** Samedi 19 décembre 2026, 8 h – 20 h, heure de Casablanca telle que la connaît la machine. */
+export const DEFAULT_SETTINGS: Settings = {
+  name: '8 to 8',
+  startAt: wallToEpoch('2026-12-19', '08:00') as number,
+  endAt: wallToEpoch('2026-12-19', '20:00') as number,
+  minTeamSize: 6,
+  maxTeamSize: 8,
+  maxSpeedKmh: 25,
+  maxJumpDam: 1500,
+  milestoneDam: 2500,
+  balance: { maxSharePct: 30, notRunAfterMin: 240, minDam: 0 },
+  brand: { asicsId: null, planetId: null },
+  rehearsal: false,
+  screen: { widgets: WIDGETS.map((key) => ({ key, on: true, seconds: 12 })), forced: null, banner: null, podiumAt: null },
+};
+
+/** Complète des réglages enregistrés (peut-être anciens ou partiels) avec les valeurs par défaut. */
+export function withDefaults(stored: Partial<Settings> | null | undefined): Settings {
+  const s = stored ?? {};
+  const known = new Map((s.screen?.widgets ?? []).map((w) => [w.key, w]));
+  return {
+    ...DEFAULT_SETTINGS,
+    ...s,
+    balance: { ...DEFAULT_SETTINGS.balance, ...s.balance },
+    brand: { ...DEFAULT_SETTINGS.brand, ...s.brand },
+    screen: {
+      ...DEFAULT_SETTINGS.screen,
+      ...s.screen,
+      widgets: DEFAULT_SETTINGS.screen.widgets.map((w) => known.get(w.key) ?? w),
+    },
+  };
+}
