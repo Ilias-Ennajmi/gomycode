@@ -63,7 +63,7 @@ export type ActionPayload =
   | { kind: 'reading'; teamId: Id; runnerId: Id; dam: number; reset?: boolean; damBeforeReset?: number }
   | { kind: 'pause' | 'resume'; teamId?: Id }
   | { kind: 'adjust'; teamId: Id; dam: number; reason: string }
-  | { kind: 'edit'; target: Id; dam?: number; runnerId?: Id; at?: number }
+  | { kind: 'edit'; target: Id; dam?: number; runnerId?: Id; newAt?: number }
   | { kind: 'void'; target: Id }
   | { kind: 'lock' | 'unlock' };
 

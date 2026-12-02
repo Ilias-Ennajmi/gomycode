@@ -1,0 +1,197 @@
+import type { Action, Id, Settings, Team } from './types';
+
+export type Stint = { runnerId: Id; startAt: number; endAt: number | null; dam: number; runMs: number; openingActionId: Id };
+
+export type AnomalyKind = 'lower' | 'speed' | 'jump' | 'twoDevices';
+
+export type TeamRace = {
+  teamId: Id;
+  totalDam: number;
+  adjustDam: number;
+  lastDam: number | null;
+  lastReadingAt: number | null;
+  currentRunnerId: Id | null;
+  currentSince: number | null;
+  paused: boolean;
+  pausedMs: number;
+  stints: Stint[];
+  anomalies: { actionId: Id; kind: AnomalyKind }[];
+};
+
+export type EffectiveAction = Action & { voided: boolean; edited: boolean };
+
+export type Race = {
+  status: 'before' | 'running' | 'paused' | 'finished';
+  startedAt: number | null;
+  endAt: number;
+  locked: boolean;
+  globalPaused: boolean;
+  teams: Record<Id, TeamRace>;
+  /** Actions triées par heure puis par ordre d'arrivée, corrections appliquées. */
+  effective: EffectiveAction[];
+};
+
+type Interval = [number, number];
+
+/** En dessous de 300 m, l'arrondi de l'affichage fausse la vitesse : on ne la contrôle pas. */
+const SPEED_MIN_DAM = 30;
+const TWO_DEVICES_MS = 10_000;
+
+const byTime = (a: { at: number; seq: number }, b: { at: number; seq: number }) => a.at - b.at || a.seq - b.seq;
+
+function emptyTeam(teamId: Id): TeamRace {
+  return {
+    teamId, totalDam: 0, adjustDam: 0, lastDam: null, lastReadingAt: null, currentRunnerId: null, currentSince: null,
+    paused: false, pausedMs: 0, stints: [], anomalies: [],
+  };
+}
+
+/** Applique corrections et annulations, puis trie. */
+export function effectiveActions(actions: Action[]): EffectiveAction[] {
+  const sorted = [...actions].sort(byTime);
+  const base = new Map<Id, EffectiveAction>();
+  for (const a of sorted) {
+    if (a.kind !== 'edit' && a.kind !== 'void') base.set(a.id, { ...a, voided: false, edited: false });
+  }
+  for (const a of sorted) {
+    if (a.kind === 'void') {
+      const t = base.get(a.target);
+      if (t) t.voided = true;
+    } else if (a.kind === 'edit') {
+      const t = base.get(a.target);
+      if (!t) continue;
+      t.edited = true;
+      if (a.newAt !== undefined) t.at = a.newAt;
+      if (t.kind === 'reading') {
+        if (a.dam !== undefined) t.dam = a.dam;
+        if (a.runnerId !== undefined) t.runnerId = a.runnerId;
+      } else if (t.kind === 'adjust' && a.dam !== undefined) {
+        t.dam = a.dam;
+      }
+    }
+  }
+  return [...base.values()].sort(byTime);
+}
+
+/** Intervalles de pause pour une cible (`undefined` = tout le monde), fermés à `until` s'ils sont ouverts. */
+function pauseIntervals(eff: EffectiveAction[], teamId: Id | undefined, until: number): { list: Interval[]; open: boolean } {
+  const list: Interval[] = [];
+  let openAt: number | null = null;
+  for (const a of eff) {
+    if (a.voided || (a.kind !== 'pause' && a.kind !== 'resume') || a.teamId !== teamId) continue;
+    if (a.kind === 'pause' && openAt === null) openAt = a.at;
+    if (a.kind === 'resume' && openAt !== null) {
+      list.push([openAt, a.at]);
+      openAt = null;
+    }
+  }
+  if (openAt !== null) list.push([openAt, Math.max(openAt, until)]);
+  return { list, open: openAt !== null };
+}
+
+function merge(list: Interval[]): Interval[] {
+  const out: Interval[] = [];
+  for (const [s, e] of [...list].sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+
+function overlap(from: number, to: number, list: Interval[]): number {
+  let ms = 0;
+  for (const [s, e] of list) ms += Math.max(0, Math.min(to, e) - Math.max(from, s));
+  return ms;
+}
+
+export function computeRace(settings: Settings, teams: Team[], actions: Action[], now: number): Race {
+  const eff = effectiveActions(actions);
+  const live = eff.filter((a) => !a.voided);
+
+  const startedAt = live.find((a) => a.kind === 'start')?.at ?? null;
+  const endAt = settings.endAt;
+  const horizon = Math.min(now, endAt);
+  let locked = false;
+  for (const a of live) {
+    if (a.kind === 'lock') locked = true;
+    if (a.kind === 'unlock') locked = false;
+  }
+
+  const global = pauseIntervals(eff, undefined, now);
+
+  /** Temps réellement couru entre deux instants pour une équipe : dans la course, hors pauses. */
+  const activeMs = (from: number, to: number, pauses: Interval[]): number => {
+    if (startedAt === null) return 0;
+    const a = Math.max(from, startedAt);
+    const b = Math.min(to, endAt);
+    return b <= a ? 0 : b - a - overlap(a, b, pauses);
+  };
+
+  const out: Record<Id, TeamRace> = {};
+  for (const t of teams) out[t.id] = emptyTeam(t.id);
+
+  const ids = new Set<Id>(teams.map((t) => t.id));
+  for (const a of live) if (a.kind === 'reading' || a.kind === 'adjust') ids.add(a.teamId);
+
+  for (const teamId of ids) {
+    const T = (out[teamId] ??= emptyTeam(teamId));
+    const own = pauseIntervals(eff, teamId, now);
+    const pauses = merge([...global.list, ...own.list]);
+    T.paused = own.open;
+    T.pausedMs = startedAt === null ? 0 : overlap(startedAt, horizon, merge(own.list));
+
+    let open: Stint | null = null;
+    let prevAt = 0;
+    let prevDevice = '';
+    for (const a of live) {
+      if (a.kind === 'adjust' && a.teamId === teamId) T.adjustDam += a.dam;
+      if (a.kind !== 'reading' || a.teamId !== teamId) continue;
+
+      if (open === null || T.lastDam === null) {
+        open = { runnerId: a.runnerId, startAt: a.at, endAt: null, dam: 0, runMs: 0, openingActionId: a.id };
+        T.stints.push(open);
+        T.lastDam = a.dam;
+      } else {
+        let credit = 0;
+        if (a.reset) {
+          if (a.damBeforeReset !== undefined) credit = Math.max(0, a.damBeforeReset - T.lastDam);
+          T.lastDam = a.dam;
+        } else if (a.dam < T.lastDam) {
+          T.anomalies.push({ actionId: a.id, kind: 'lower' });
+        } else {
+          credit = a.dam - T.lastDam;
+          T.lastDam = a.dam;
+        }
+        if (a.device !== prevDevice && a.at - prevAt <= TWO_DEVICES_MS) T.anomalies.push({ actionId: a.id, kind: 'twoDevices' });
+        if (credit >= SPEED_MIN_DAM) {
+          const ms = activeMs(prevAt, a.at, pauses);
+          if (ms <= 0 || credit / 100 / (ms / 3_600_000) > settings.maxSpeedKmh) T.anomalies.push({ actionId: a.id, kind: 'speed' });
+        }
+        if (credit > settings.maxJumpDam) T.anomalies.push({ actionId: a.id, kind: 'jump' });
+
+        open.dam += credit;
+        if (a.runnerId !== open.runnerId) {
+          open.endAt = a.at;
+          open = { runnerId: a.runnerId, startAt: a.at, endAt: null, dam: 0, runMs: 0, openingActionId: a.id };
+          T.stints.push(open);
+        }
+      }
+      prevAt = a.at;
+      prevDevice = a.device;
+      T.lastReadingAt = a.at;
+    }
+
+    for (const s of T.stints) s.runMs = activeMs(s.startAt, s.endAt ?? now, pauses);
+    if (open) {
+      T.currentRunnerId = open.runnerId;
+      T.currentSince = open.startAt;
+    }
+    T.totalDam = T.stints.reduce((sum, s) => sum + s.dam, 0) + T.adjustDam;
+  }
+
+  const status: Race['status'] =
+    locked || now >= endAt ? 'finished' : startedAt === null ? 'before' : global.open ? 'paused' : 'running';
+
+  return { status, startedAt, endAt, locked, globalPaused: global.open, teams: out, effective: eff };
+}
