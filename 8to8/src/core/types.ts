@@ -51,6 +51,8 @@ export type Settings = {
   rehearsal: boolean;
   /** Pendant une répétition : les vrais horaires de la course, à remettre quand on la vide. */
   realTimes?: { startAt: number; endAt: number } | null;
+  /** Génération de la course : change quand on la vide, pour refuser les saisies d'une tablette restée sur l'ancienne. */
+  epoch?: number;
   screen: ScreenState;
 };
 

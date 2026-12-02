@@ -1,9 +1,6 @@
 import type { PublicSnapshot } from '@/core/snapshot';
-import { EVENT_TZ } from '@/core/time';
+import { hourOf } from '@/core/time';
 
-const HOUR_FMT = new Intl.DateTimeFormat('en-GB', { timeZone: EVENT_TZ, hour: 'numeric', hourCycle: 'h23' });
-/** Heure affichée sur une horloge murale à Casablanca, de 0 à 23. */
-const hourOf = (t: number) => Number(HOUR_FMT.formatToParts(t).find((p) => p.type === 'hour')?.value ?? 0);
 /** 20 h se lit « 8 » aux deux bouts de la règle : c'est le nom de la course. */
 const label = (h: number, edge: boolean) => (edge && h > 12 ? h - 12 : h);
 

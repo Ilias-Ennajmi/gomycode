@@ -42,7 +42,7 @@ export async function startRehearsal(form: FormData) {
   const settings = { ...data.settings, startAt, endAt: startAt + duration };
 
   await store.wipeRace();
-  await store.saveSettings({ startAt, endAt: settings.endAt, rehearsal: true, realTimes: real, screen: { ...data.settings.screen, podiumAt: null, forced: null, banner: null } });
+  await store.saveSettings({ startAt, endAt: settings.endAt, rehearsal: true, realTimes: real, epoch: now, screen: { ...data.settings.screen, podiumAt: null, forced: null, banner: null } });
   const actions = simulate({ ...data, settings, actions: [] }, now, Math.floor(now / 1000) % 100_000);
   for (let i = 0; i < actions.length; i += 400) await store.append(actions.slice(i, i + 400), 'admin');
   back('ok', R.filled(actions.length));
@@ -56,7 +56,7 @@ export async function wipeRace(form: FormData) {
   if (String(form.get('confirm') ?? '').trim().toLowerCase() !== settings.name.trim().toLowerCase()) back('err', R.wipeBad);
   await store.wipeRace();
   await store.saveSettings({
-    rehearsal: false, realTimes: null,
+    rehearsal: false, realTimes: null, epoch: Date.now(),
     ...(settings.realTimes ? { startAt: settings.realTimes.startAt, endAt: settings.realTimes.endAt } : {}),
     screen: { ...settings.screen, podiumAt: null, forced: null, banner: null },
   });

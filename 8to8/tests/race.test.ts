@@ -234,3 +234,19 @@ describe("corriger l'heure", () => {
     expect(race.teams.A.stints[1].startAt).toBe(T0 + 20 * MIN);
   });
 });
+
+describe('remise à zéro douteuse', () => {
+  it("signale une remise à zéro dont le nouveau chiffre reste proche de l'ancien", () => {
+    const a = maker();
+    const race = computeRace(settings, teams, [a(reading('A', 'r1', 0), T0), a({ kind: 'start' }, T0), a(reading('A', 'r1', 1200), T0 + 60 * MIN), a(reading('A', 'r1', 2340), T0 + 120 * MIN), a(reading('A', 'r1', 2310, { reset: true }), T0 + 130 * MIN)], T0 + 3 * HOUR);
+    expect(race.teams.A.anomalies.map((x) => x.kind)).toEqual(['resetHigh']);
+  });
+  it('une vraie remise à zéro ne déclenche rien', () => {
+    const a = maker();
+    const race = computeRace(settings, teams, [
+      a(reading('A', 'r1', 0), T0), a({ kind: 'start' }, T0), a(reading('A', 'r1', 1200), T0 + 60 * MIN), a(reading('A', 'r1', 2340), T0 + 120 * MIN),
+      a(reading('A', 'r1', 20, { reset: true, damBeforeReset: 2400 }), T0 + 125 * MIN),
+    ], T0 + 3 * HOUR);
+    expect(race.teams.A.anomalies).toEqual([]);
+  });
+});

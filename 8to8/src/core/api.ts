@@ -85,6 +85,9 @@ export async function postActions(store: Store, role: Role | null, body: unknown
     return { status: 400, body: { error: 'bad_request' } };
   }
   const data = await store.load();
+  // Une tablette restée sur une course vidée entre-temps : ses saisies n'appartiennent plus à cette course.
+  const epoch = data.settings.epoch ?? 0;
+  if ((typeof body.epoch === 'number' ? body.epoch : 0) !== epoch) return { status: 409, body: { error: 'epoch', epoch } };
   const known = new Set(data.actions.map((a) => a.id));
   const cleaned: NewAction[] = [];
   for (const raw of body.actions) {
@@ -94,8 +97,13 @@ export async function postActions(store: Store, role: Role | null, body: unknown
     cleaned.push(a);
   }
   const fresh = cleaned.filter((a) => !data.actions.some((x) => x.id === a.id));
-  const locked = computeRace(data.settings, data.teams, data.actions, now).locked;
-  if (locked && fresh.some((a) => a.kind !== 'unlock')) return { status: 403, body: { error: 'locked' } };
+  // Le verrou est suivi au fil du lot : « déverrouiller puis corriger » passe, « corriger puis déverrouiller » non.
+  let locked = computeRace(data.settings, data.teams, data.actions, now).locked;
+  for (const a of fresh) {
+    if (a.kind === 'unlock') locked = false;
+    else if (locked) return { status: 403, body: { error: 'locked' } };
+    else if (a.kind === 'lock') locked = true;
+  }
   const res = await store.append(cleaned, role);
   return { status: 200, body: res };
 }

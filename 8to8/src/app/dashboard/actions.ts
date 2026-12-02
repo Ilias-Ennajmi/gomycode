@@ -14,9 +14,10 @@ export async function addAdjustment(form: FormData) {
   const raw = String(form.get('km') ?? '').trim();
   const abs = parseKm(raw.replace(/^[+-]/, ''));
   const dam = abs === null ? 0 : raw.startsWith('-') ? -abs : abs;
+  const store = getStore();
   const res = await postActions(
-    getStore(), 'admin',
-    { actions: [{ id: randomUUID(), at: Date.now(), device: 'back-office', kind: 'adjust', teamId: String(form.get('teamId') ?? ''), dam, reason: String(form.get('reason') ?? '') }] },
+    store, 'admin',
+    { epoch: (await store.load()).settings.epoch ?? 0, actions: [{ id: randomUUID(), at: Date.now(), device: 'back-office', kind: 'adjust', teamId: String(form.get('teamId') ?? ''), dam, reason: String(form.get('reason') ?? '') }] },
     Date.now(),
   );
   const q = res.status === 200 ? `ok=${encodeURIComponent(fr.admin.saved)}` : `err=${encodeURIComponent(res.status === 403 ? fr.referee.locked : fr.dash.adjustBad)}`;

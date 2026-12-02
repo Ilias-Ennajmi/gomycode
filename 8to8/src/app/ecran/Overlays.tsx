@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { fr } from '@/core/fr';
 import { formatKm } from '@/core/km';
 import type { PublicSnapshot } from '@/core/snapshot';
-import type { Moment } from '@/core/stats';
+import { freshMoments, type Moment } from '@/core/stats';
+import { clock } from '@/client/clock';
 
 const M = fr.screen.m;
 const MOMENT_MS = 6000;
@@ -34,10 +35,9 @@ export function Moments({ snapshot }: { snapshot: PublicSnapshot }) {
       seen.current = new Set(snapshot.moments.map((m) => m.id));
       return;
     }
-    const fresh = snapshot.moments.filter((m) => !seen.current!.has(m.id));
-    if (fresh.length === 0) return;
-    for (const m of fresh) seen.current.add(m.id);
-    setQueue((q) => [...q, ...fresh].slice(-5));
+    // Seulement ce qui vient d'arriver : une saisie tardive ou une correction ne rejouent pas le passé.
+    const fresh = freshMoments(snapshot.moments, seen.current, clock.now());
+    if (fresh.length > 0) setQueue((q) => [...q, ...fresh].slice(-5));
   }, [snapshot.moments]);
 
   const current = queue[0];

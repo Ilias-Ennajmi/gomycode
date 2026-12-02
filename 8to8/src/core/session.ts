@@ -2,11 +2,9 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { signToken, verifyToken, type Role } from './token';
+import { SESSION_TTL_S as TTL_S, signToken, verifyToken, type Role } from './token';
 
 const COOKIE: Record<Role, string> = { admin: 'e8_admin', referee: 'e8_ref' };
-/** L'arbitre reste connecté toute la course, même après une nuit de préparation. */
-const TTL_S: Record<Role, number> = { admin: 12 * 3600, referee: 36 * 3600 };
 const LOGIN: Record<Role, string> = { admin: '/admin/login', referee: '/arbitre/login' };
 
 function secret(): string {

@@ -220,6 +220,7 @@
 }
 .sheet-text { margin: 0 0 20px; font-size: 20px; line-height: 1.4; }
 .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sheet-actions-stack { grid-template-columns: 1fr; }
 
 .runner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
 .runner-pick {

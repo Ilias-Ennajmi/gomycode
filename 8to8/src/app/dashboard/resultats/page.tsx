@@ -1,5 +1,6 @@
 import { fr } from '@/core/fr';
 import { formatDuration, formatKm, formatPace } from '@/core/km';
+import { formatLongDate } from '@/core/time';
 import { loadDashboard } from '../data';
 import { PrintButton } from './PrintButton';
 
@@ -8,7 +9,7 @@ const D = fr.dash;
 /** Page de résultats à imprimer ou à enregistrer en PDF. */
 export default async function Resultats() {
   const d = await loadDashboard();
-  const date = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', dateStyle: 'long' }).format(d.data.settings.startAt);
+  const date = formatLongDate(d.data.settings.startAt);
   return (
     <>
       <div className="results-head">

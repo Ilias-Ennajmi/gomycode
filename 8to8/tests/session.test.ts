@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signToken, verifyToken } from '@/core/token';
+import { SESSION_TTL_S, signToken, verifyToken } from '@/core/token';
 
 const SECRET = 'x'.repeat(40);
 
@@ -20,5 +20,12 @@ describe('jeton de session', () => {
   });
   it('du bruit est refusé', () => {
     for (const raw of ['', 'abc', '.', '12.', undefined]) expect(verifyToken(raw, 'admin', SECRET, 1000)).toBe(false);
+  });
+});
+
+describe('durée des sessions', () => {
+  it("couvre toute la journée de course, pour l'organisation comme pour l'arbitre", () => {
+    expect(SESSION_TTL_S.admin).toBeGreaterThanOrEqual(24 * 3600);
+    expect(SESSION_TTL_S.referee).toBeGreaterThanOrEqual(24 * 3600);
   });
 });

@@ -3,7 +3,7 @@ import type { Settings, WidgetKey } from './types';
 
 const WIDGETS: WidgetKey[] = ['topRunners', 'records', 'combined', 'hourly', 'spotlight', 'media', 'qr'];
 
-/** Samedi 19 décembre 2026, 8 h – 20 h, heure de Casablanca telle que la connaît la machine. */
+/** Samedi 19 décembre 2026, 8 h – 20 h à Casablanca. */
 export const DEFAULT_SETTINGS: Settings = {
   name: '8 to 8',
   startAt: wallToEpoch('2026-12-19', '08:00') as number,
@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: Settings = {
   balance: { maxSharePct: 30, notRunAfterMin: 240, minDam: 0 },
   brand: { asicsId: null, planetId: null },
   rehearsal: false,
+  realTimes: null,
+  epoch: 0,
   screen: { widgets: WIDGETS.map((key) => ({ key, on: true, seconds: 12 })), forced: null, banner: null, podiumAt: null },
 };
 

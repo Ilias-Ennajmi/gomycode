@@ -75,8 +75,9 @@ tests/        tests unitaires et vérification de la base (db-check.sh)
 
 3. Renseigner les variables de `.env.example` dans Vercel.
 4. Dans Vercel, le dossier racine du projet est `8to8`.
-5. Dans `/admin/reglages`, **vérifier la date et les heures de départ et de fin**. Elles sont affichées en
-   heure de Casablanca.
+5. Dans `/admin/reglages`, **vérifier la date et les heures de départ et de fin**. Elles sont en heure de
+   Casablanca, que l'application tient pour égale à l'heure UTC (le Maroc est repassé à GMT le 20 septembre
+   2026). La page affiche l'heure qu'il est selon le site : elle doit être celle de votre montre.
 
 ## Avant le jour J
 
@@ -85,7 +86,7 @@ tests/        tests unitaires et vérification de la base (db-check.sh)
 3. Lancer une **répétition** (`/admin/repetition`) : la course est remplie de relevés fictifs, à l'heure
    de course choisie. Vérifier l'écran sur le vrai projecteur, la tablette de l'arbitre, le tableau de bord.
 4. **Vider la course** depuis la même page : il faut taper le nom de la course. Les équipes restent et les
-   vrais horaires sont remis.
+   vrais horaires sont remis. Une tablette qui gardait des saisies de la répétition les écarte d'elle-même.
 
 ## Le jour J
 

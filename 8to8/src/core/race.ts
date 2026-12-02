@@ -2,7 +2,7 @@ import type { Action, Id, Settings, Team } from './types';
 
 export type Stint = { runnerId: Id; startAt: number; endAt: number | null; dam: number; runMs: number; openingActionId: Id };
 
-export type AnomalyKind = 'lower' | 'speed' | 'jump' | 'twoDevices';
+export type AnomalyKind = 'lower' | 'speed' | 'jump' | 'twoDevices' | 'resetHigh';
 
 export type TeamRace = {
   teamId: Id;
@@ -40,6 +40,8 @@ type Interval = [number, number];
 /** En dessous de 300 m, l'arrondi de l'affichage fausse la vitesse : on ne la contrôle pas. */
 const SPEED_MIN_DAM = 30;
 const TWO_DEVICES_MS = 10_000;
+/** En dessous de 3 km au compteur, on ne juge pas une remise à zéro. */
+const RESET_CHECK_DAM = 300;
 
 const byTime = (a: { at: number; seq: number }, b: { at: number; seq: number }) => a.at - b.at || a.seq - b.seq;
 
@@ -163,6 +165,9 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
       } else {
         let credit = 0;
         if (a.reset) {
+          // Un tapis remis à zéro repart de presque rien. Un chiffre encore proche de l'ancien trahit
+          // plutôt une faute de frappe sur le relevé précédent, masquée par une fausse remise à zéro.
+          if (T.lastDam >= RESET_CHECK_DAM && a.dam > T.lastDam / 2) T.anomalies.push({ actionId: a.id, kind: 'resetHigh' });
           if (a.damBeforeReset !== undefined) credit = Math.max(0, a.damBeforeReset - T.lastDam);
           T.lastDam = a.dam;
         } else if (a.dam < T.lastDam) {

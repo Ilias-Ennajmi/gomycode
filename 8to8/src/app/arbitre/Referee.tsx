@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clock } from '@/client/clock';
+import { clock, isCachedResponse } from '@/client/clock';
 import { createQueue, type Queue, type SendResult } from '@/client/queue';
 import { useNow } from '@/client/usePoll';
 import { fr } from '@/core/fr';
@@ -50,14 +50,18 @@ function readJson<V>(key: string): V | null {
 function useRefereeData() {
   const [data, setData] = useState<RaceData | null>(null);
   const [pending, setPending] = useState<NewAction[]>([]);
+  const [sent, setSent] = useState<NewAction[]>([]);
   const [link, setLink] = useState<'online' | 'offline' | 'auth' | 'rejected' | 'locked'>('online');
+  const [badId, setBadId] = useState<Id | null>(null);
+  const [wiped, setWiped] = useState(0);
   const queue = useRef<Queue | null>(null);
   const device = useRef('tablette');
   const version = useRef<number | null>(null);
+  const epoch = useRef<number | null>(null);
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
-    queue.current = createQueue(localStorage);
+    const q = (queue.current = createQueue(localStorage));
     let d = localStorage.getItem(DEVICE_KEY);
     if (!d) {
       d = `tab-${uid().slice(0, 6)}`;
@@ -65,21 +69,32 @@ function useRefereeData() {
     }
     device.current = d;
     const cached = readJson<RaceData>(DATA_KEY);
-    if (cached) setData(cached);
-    setPending(queue.current.pending());
+    if (cached) {
+      setData(cached);
+      epoch.current = cached.settings.epoch ?? 0;
+    }
+    const refresh = () => {
+      setPending(q.pending());
+      setSent(q.sent());
+    };
+    refresh();
 
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
 
     const send = async (batch: NewAction[]): Promise<SendResult> => {
       const res = await fetch('/api/referee', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actions: batch }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epoch: epoch.current ?? 0, actions: batch }),
       });
-      if (res.ok) return 'ok';
-      if (res.status === 401) return 'auth';
-      if (res.status === 403) return 'locked';
-      if (res.status === 400) return 'rejected';
-      return 'offline';
+      if (res.ok) return { state: 'ok' };
+      if (res.status === 401) return { state: 'auth' };
+      if (res.status === 403) return { state: 'locked' };
+      if (res.status === 409) return { state: 'epoch' };
+      if (res.status === 400) {
+        const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
+        return { state: 'rejected', badId: typeof body?.id === 'string' ? body.id : undefined };
+      }
+      return { state: 'offline' };
     };
 
     const loadAll = async (): Promise<boolean> => {
@@ -93,6 +108,17 @@ function useRefereeData() {
       const body = (await res.json()) as RaceData & { serverNow: number };
       clock.sync(body.serverNow, sentAt, Date.now());
       if (!alive) return false;
+      // La course a été vidée depuis la dernière fois : ce que la tablette gardait appartient à l'ancienne.
+      const now = body.settings.epoch ?? 0;
+      if (epoch.current !== null && epoch.current !== now) {
+        const lost = q.pending().length;
+        q.clear();
+        if (lost > 0) setWiped(lost);
+        setBadId(null);
+      }
+      epoch.current = now;
+      q.settle(new Set(body.actions.map((a) => a.id)));
+      refresh();
       version.current = body.version;
       setData(body);
       try {
@@ -105,14 +131,15 @@ function useRefereeData() {
 
     const tick = async () => {
       clearTimeout(timer);
-      const q = queue.current as Queue;
       try {
-        let state: SendResult = 'ok';
+        let state: SendResult['state'] = 'ok';
         if (q.pending().length > 0) {
-          state = await q.flush(send);
+          const res = await q.flush(send);
           if (!alive) return;
-          setPending(q.pending());
-          if (state === 'ok') version.current = null;
+          refresh();
+          state = res.state;
+          setBadId(res.state === 'rejected' ? (res.badId ?? null) : null);
+          if (state === 'ok' || state === 'epoch') version.current = null;
         }
         if (state === 'offline') {
           setLink('offline');
@@ -121,10 +148,10 @@ function useRefereeData() {
           const res = await fetch(version.current === null ? '/api/state?v=0' : `/api/state?v=${version.current}`, { cache: 'no-store' });
           if (!res.ok) throw new Error(String(res.status));
           const body = (await res.json()) as { v: number; serverNow: number };
-          clock.sync(body.serverNow, sentAt, Date.now());
+          if (!isCachedResponse(res.headers)) clock.sync(body.serverNow, sentAt, Date.now());
           let ok = true;
           if (body.v !== version.current) ok = await loadAll();
-          if (alive && ok) setLink(state === 'ok' ? 'online' : state);
+          if (alive && ok) setLink(state === 'ok' || state === 'epoch' ? 'online' : state);
         }
       } catch {
         if (alive) setLink('offline');
@@ -150,19 +177,22 @@ function useRefereeData() {
     return a.id;
   }, []);
 
-  const dropPending = useCallback(() => {
+  /** Écarte la saisie que le serveur refuse (ou toutes, s'il ne l'a pas nommée) et relance l'envoi des autres. */
+  const dropRefused = useCallback(() => {
     const q = queue.current;
     if (!q) return;
-    for (const a of q.pending()) q.drop(a.id);
-    setPending([]);
+    const list = q.pending();
+    for (const a of list) if (badId === null || !list.some((x) => x.id === badId) || a.id === badId) q.drop(a.id);
+    setBadId(null);
+    setPending(q.pending());
     wake.current();
-  }, []);
+  }, [badId]);
 
-  return { data, pending, link, act, dropPending };
+  return { data, pending, sent, link, badId, wiped, clearWiped: () => setWiped(0), act, dropRefused };
 }
 
 export function Referee({ logout }: { logout: () => Promise<void> }) {
-  const { data, pending, link, act, dropPending } = useRefereeData();
+  const { data, pending, sent, link, badId, wiped, clearWiped, act, dropRefused } = useRefereeData();
   const now = useNow(1000);
   const [selected, setSelected] = useState<Id | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -172,11 +202,12 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const race = useMemo(() => {
     if (!data) return null;
     const known = new Set(data.actions.map((a) => a.id));
-    const local = pending
+    // Saisies de la tablette que la course rechargée ne contient pas encore : envoyées, puis en attente.
+    const local = [...sent, ...pending]
       .filter((a) => !known.has(a.id))
       .map((a, i) => ({ ...a, seq: 1e12 + i, receivedAt: a.at, actor: 'referee' }) as Action);
     return computeRace(data.settings, data.teams, [...data.actions, ...local], now);
-  }, [data, pending, now]);
+  }, [data, pending, sent, now]);
 
   if (!data || !race) return <main className="ref ref-empty">{T.loading}</main>;
 
@@ -189,6 +220,14 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const finalDone = (t: Team) => (race.teams[t.id]?.lastReadingAt ?? 0) >= data.settings.endAt;
   const noBaseline = teams.filter((t) => race.teams[t.id]?.lastDam == null);
   const locked = race.locked;
+
+  const describe = (a?: NewAction): string => {
+    if (!a) return '';
+    const t = 'teamId' in a && a.teamId ? (data.teams.find((x) => x.id === a.teamId)?.name ?? '') : '';
+    return a.kind === 'reading' ? `(${t}, ${formatKm(a.dam)} ${fr.common.km}, ${formatClock(a.at)})` : `(${formatClock(a.at)})`;
+  };
+  /** Dernier relevé valable d'une équipe : celui qu'il faut corriger quand le nouveau chiffre paraît trop bas. */
+  const lastReading = (teamId: Id) => [...race.effective].reverse().find((a) => a.kind === 'reading' && a.teamId === teamId && !a.voided);
 
   const record = (p: ActionPayload) => {
     const id = act(p);
@@ -256,8 +295,13 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       )}
       {(link === 'rejected' || link === 'locked') && pending.length > 0 && (
         <p className="ref-banner" data-tone="bad">
-          {link === 'locked' ? T.lockedRefused : T.rejected}{' '}
-          <button className="btn-link" onClick={dropPending}>{T.dropPending}</button>
+          {link === 'locked' ? T.lockedRefused : `${T.rejected} ${describe(pending.find((a) => a.id === badId))}`}{' '}
+          <button className="btn-link" onClick={dropRefused}>{link === 'locked' || badId === null ? T.dropPending : T.dropOne}</button>
+        </p>
+      )}
+      {wiped > 0 && (
+        <p className="ref-banner" data-tone="warn">
+          {T.wiped(wiped)} <button className="btn-link" onClick={clearWiped}>{fr.common.close}</button>
         </p>
       )}
       {race.status === 'before' && !locked && noBaseline.length > 0 && teams.length > 0 && (
@@ -372,12 +416,23 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                         Math.max(0, Math.round((now - (race.teams[sheet.teamId].lastReadingAt ?? now)) / 60_000)),
                       )}
                 </p>
-                <div className="sheet-actions">
-                  <button className="btn btn-ghost" onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: sheet.runnerId, purpose: sheet.purpose })}>
-                    {T.fix}
+                <div className={sheet.check === 'lower' ? 'sheet-actions sheet-actions-stack' : 'sheet-actions'}>
+                  <button className={sheet.check === 'lower' ? 'btn btn-accent' : 'btn btn-ghost'} onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: sheet.runnerId, purpose: sheet.purpose })}>
+                    {sheet.check === 'lower' ? T.lowerMine : T.fix}
                   </button>
+                  {sheet.check === 'lower' && (
+                    <button
+                      className="btn btn-solid"
+                      onClick={() => {
+                        const prev = lastReading(sheet.teamId);
+                        if (prev && prev.kind === 'reading') setSheet({ step: 'editDam', teamId: sheet.teamId, target: prev.id, current: prev.dam });
+                      }}
+                    >
+                      {T.lowerPrev}
+                    </button>
+                  )}
                   {sheet.check === 'lower' ? (
-                    <button className="btn btn-accent" onClick={() => setSheet({ step: 'before', teamId: sheet.teamId, runnerId: sheet.runnerId, dam: sheet.dam })}>
+                    <button className="btn btn-ghost" onClick={() => setSheet({ step: 'before', teamId: sheet.teamId, runnerId: sheet.runnerId, dam: sheet.dam })}>
                       {T.lowerYes}
                     </button>
                   ) : (

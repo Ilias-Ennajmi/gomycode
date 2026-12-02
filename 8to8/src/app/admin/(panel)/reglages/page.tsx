@@ -1,7 +1,7 @@
 import { fr } from '@/core/fr';
 import { formatKm } from '@/core/km';
 import { getStore } from '@/core/store';
-import { epochToWall } from '@/core/time';
+import { epochToWall, formatClock, offsetLabel } from '@/core/time';
 import { saveBrand, saveSecrets, saveSettings } from '../../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { ImageField } from '../../ImageField';
@@ -22,6 +22,7 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
       <form action={saveSettings} className="card form">
         <h2 className="f-wide">{T.event}</h2>
         <label className="f f-wide">{T.name}<input name="name" defaultValue={s.name} maxLength={40} required /></label>
+        <p className="muted f-wide">{T.nowIs(formatClock(Date.now()).slice(0, 5), offsetLabel())}</p>
         <label className="f">{T.date}<input type="date" name="date" defaultValue={start.date} required /></label>
         <label className="f">{T.start} <small>({T.tz})</small><input type="time" name="start" defaultValue={start.time} required /></label>
         <label className="f">{T.end} <small>({T.tz})</small><input type="time" name="end" defaultValue={end.time} required /></label>

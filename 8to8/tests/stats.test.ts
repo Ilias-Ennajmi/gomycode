@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeRace } from '@/core/race';
-import { balanceFlags, hourly, moments, ranking, records, runnerStats } from '@/core/stats';
+import { balanceFlags, freshMoments, hourly, moments, ranking, records, runnerStats, type Moment } from '@/core/stats';
 import { buildSnapshot } from '@/core/snapshot';
 import type { Action, RaceData } from '@/core/types';
 import { HOUR, MIN, T0, maker, reading, runner, settings, team } from './helpers';
@@ -147,5 +147,17 @@ describe('instantané public', () => {
     expect(snap.v).toBe(7);
     expect(snap.combinedDam).toBe(300);
     expect(snap.teams[0]).toMatchObject({ id: 'A', rank: 1, totalDam: 300, currentRunnerId: 'a1' });
+  });
+});
+
+describe("temps forts à l'écran", () => {
+  const m = (id: string, at: number): Moment => ({ id, at, kind: 'overtake', teamId: 'A', otherTeamId: 'B' });
+  it('ne montre que le neuf et le récent', () => {
+    const seen = new Set(['old']);
+    const now = T0 + 5 * HOUR;
+    const list = [m('old', now - 1000), m('late', now - 62 * MIN), m('new', now - 20_000)];
+    expect(freshMoments(list, seen, now).map((x) => x.id)).toEqual(['new']);
+    expect([...seen].sort()).toEqual(['late', 'new', 'old']);
+    expect(freshMoments(list, seen, now)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { clock } from './clock';
+import { clock, isCachedResponse } from './clock';
 
 type Versioned = { v: number; serverNow: number };
 
@@ -27,7 +27,7 @@ export function usePoll<T extends Versioned>(url: string, ms: number, fullEvery 
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as T | Versioned;
         const receivedAt = Date.now();
-        clock.sync(body.serverNow, sentAt, receivedAt);
+        if (!isCachedResponse(res.headers)) clock.sync(body.serverNow, sentAt, receivedAt);
         r.lastOk = receivedAt;
         if (!alive) return;
         if ('teams' in body) {

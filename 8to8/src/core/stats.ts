@@ -75,6 +75,21 @@ export function moments(settings: Settings, teams: Team[], race: Race, now: numb
   return out.sort((a, b) => a.at - b.at);
 }
 
+/**
+ * Les temps forts à annoncer à l'écran : ceux qu'on n'a jamais vus ET qui viennent de se produire.
+ * Une saisie arrivée en retard ou une correction réécrivent l'histoire ; on la garde juste, sans la rejouer.
+ * `seen` est complété au passage.
+ */
+export function freshMoments(list: Moment[], seen: Set<string>, now: number, maxAgeMs = 90_000): Moment[] {
+  const out: Moment[] = [];
+  for (const m of list) {
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    if (now - m.at <= maxAgeMs) out.push(m);
+  }
+  return out;
+}
+
 export type RunnerStat = {
   runnerId: Id;
   teamId: Id;

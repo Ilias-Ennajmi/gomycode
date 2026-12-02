@@ -338,3 +338,9 @@
 .w-qr h3 { align-self: flex-start; }
 .w-qr img { width: 340px; height: 340px; margin-top: 8px; }
 .w-qr p { margin: 22px 0 0; font: 600 32px/1.2 var(--display); max-width: 460px; }
+
+/* Écran de secours : les logos et le titre, rien d'autre, le temps que la page se relance. */
+.ecran-fallback { display: flex; align-items: center; justify-content: center; gap: 6vw; cursor: none; }
+.ecran-fallback img { height: 7vh; max-width: 22vw; object-fit: contain; }
+.ecran-fallback strong { font: italic 800 16vh/1 var(--display); }
+.ecran-fallback em { font-size: 6vh; color: var(--volt); text-transform: uppercase; vertical-align: 6vh; }

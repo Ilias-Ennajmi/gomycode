@@ -96,6 +96,49 @@ describe('envoi des actions', () => {
   });
 });
 
+describe('verrou évalué au fil du lot', () => {
+  const lock = { id: 'action-lock', at: T0, device: 'd', kind: 'lock' };
+  const unlock = { id: 'action-unlk', at: T0 + 2, device: 'd', kind: 'unlock' };
+  it('déverrouiller puis corriger dans le même lot est accepté', async () => {
+    await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
+    await postActions(store, 'admin', { actions: [lock] }, NOW);
+    const r = await postActions(store, 'referee', { actions: [unlock, { id: 'action-edit', at: T0 + 3, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }] }, NOW);
+    expect(r.status).toBe(200);
+  });
+  it('corriger puis déverrouiller reste refusé', async () => {
+    await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
+    await postActions(store, 'admin', { actions: [lock] }, NOW);
+    const r = await postActions(store, 'referee', { actions: [{ id: 'action-edit', at: T0 + 3, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }, unlock] }, NOW);
+    expect(r.status).toBe(403);
+    expect(await count()).toBe(2);
+  });
+  it('une saisie après un verrou du même lot est refusée', async () => {
+    const r = await postActions(store, 'referee', { actions: [lock, read('action-0002')] }, NOW);
+    expect(r.status).toBe(403);
+    expect(await count()).toBe(0);
+  });
+});
+
+describe('course remise à zéro', () => {
+  it("une tablette restée sur l'ancienne course est refusée", async () => {
+    await store.saveSettings({ epoch: 7 });
+    const stale = await postActions(store, 'referee', { epoch: 6, actions: [read('action-0001')] }, NOW);
+    expect(stale.status).toBe(409);
+    expect(stale.body).toEqual({ error: 'epoch', epoch: 7 });
+    expect((await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW)).status).toBe(409);
+    expect(await count()).toBe(0);
+    expect((await postActions(store, 'referee', { epoch: 7, actions: [read('action-0001')] }, NOW)).status).toBe(200);
+  });
+  it('sans remise à zéro, la génération est 0 et peut être omise', async () => {
+    expect((await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, 'referee', { epoch: 0, actions: [read('action-0002')] }, NOW)).status).toBe(200);
+  });
+  it('une saisie refusée est nommée dans la réponse', async () => {
+    const r = await postActions(store, 'referee', { actions: [read('action-0001'), read('action-0002', { teamId: 'Z' })] }, NOW);
+    expect(r.body).toEqual({ error: 'bad_action', id: 'action-0002' });
+  });
+});
+
 describe('état public', () => {
   it("renvoie seulement la version quand rien n'a changé", async () => {
     const full = await publicState(store, null, NOW);
