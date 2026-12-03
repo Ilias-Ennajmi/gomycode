@@ -42,8 +42,24 @@ export const proofs = {
   add: (p: ProofItem): Promise<unknown> => run('readwrite', (s) => s.put(p)),
   pending: (): Promise<ProofItem[]> => run('readonly', (s) => s.getAll() as IDBRequest<ProofItem[]>),
   remove: (actionId: Id): Promise<unknown> => run('readwrite', (s) => s.delete(actionId)),
+  clear: (): Promise<unknown> => run('readwrite', (s) => s.clear()),
   /** Envoie ce qui attend. `later` : on réessaiera (hors ligne, ou relevé pas encore arrivé au serveur). */
   async flush(send: (p: ProofItem) => Promise<ProofSend>): Promise<number> {
+    // Un seul envoi à la fois : un téléversement lent ne se superpose pas au suivant.
+    if (busy) return (await proofs.pending()).length;
+    busy = true;
+    try {
+      return await flushAll(send);
+    } finally {
+      busy = false;
+    }
+  },
+};
+
+let busy = false;
+
+async function flushAll(send: (p: ProofItem) => Promise<ProofSend>): Promise<number> {
+  {
     let left = 0;
     for (const p of await proofs.pending()) {
       let res: ProofSend = 'later';
@@ -56,5 +72,5 @@ export const proofs = {
       else await proofs.remove(p.actionId);
     }
     return left;
-  },
-};
+  }
+}

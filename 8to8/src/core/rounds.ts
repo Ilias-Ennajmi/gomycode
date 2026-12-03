@@ -40,6 +40,9 @@ export type RoundRow = {
   idleMs: number | null;
 };
 
+/** Les actions en attente et celles qu'elles corrigent : une correction en attente peut rendre douteux un relevé déjà publié. */
+const touched = (list: Action[]) => new Set(list.flatMap((a) => (a.kind === 'edit' || a.kind === 'void' ? [a.id, a.target] : [a.id])));
+
 const isReading = (a: Action): a is Action & { kind: 'reading' } => a.kind === 'reading';
 
 export function roundRows(data: RaceData, full: Race, published: Race, k: number, now: number): RoundRow[] {
@@ -53,7 +56,7 @@ export function roundRows(data: RaceData, full: Race, published: Race, k: number
     .sort((a, b) => a.sort - b.sort)
     .map((t) => {
       const mine = pending[t.id] ?? [];
-      const ids = new Set(mine.map((a) => a.id));
+      const ids = touched(mine);
       const readings = [...live.values()].filter((a): a is typeof a & { kind: 'reading' } => isReading(a) && a.teamId === t.id).sort((a, b) => a.at - b.at);
       const lastReading = readings.at(-1) ?? null;
       const lastPending = [...readings].reverse().find((a) => ids.has(a.id)) ?? null;
@@ -91,7 +94,7 @@ export function autoPublish(data: RaceData, full: Race, now: number): (NewAction
     const mine = pending[t.id] ?? [];
     if (mine.length === 0) continue;
     if (data.actions.some((a) => a.kind === 'publish' && a.at >= roundAt(s, k) && t.id in a.upTo)) continue;
-    const ids = new Set(mine.map((a) => a.id));
+    const ids = touched(mine);
     if ((full.teams[t.id]?.anomalies ?? []).some((x) => ids.has(x.actionId) && HELD.includes(x.kind))) continue;
     if (mine.some((a) => a.flag === 'reassigned')) continue;
     upTo[t.id] = mine.reduce((n, a) => Math.max(n, a.seq), 0);

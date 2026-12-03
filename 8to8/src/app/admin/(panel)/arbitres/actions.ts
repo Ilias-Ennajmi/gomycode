@@ -2,6 +2,7 @@
 
 import { randomInt, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
 import { hashCode, requireRole } from '@/core/session';
@@ -14,6 +15,11 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 function back(query: string): never {
   revalidatePath('/admin', 'layout');
   redirect(`/admin/arbitres?${query}`);
+}
+/** Le code tout neuf voyage dans un cookie de deux minutes, pas dans l'adresse : il ne reste ni dans l'historique ni dans les journaux. */
+async function show(id: string, code: string): Promise<never> {
+  (await cookies()).set('e8_code', `${id}:${code}`, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/admin/arbitres', maxAge: 120 });
+  back('shown=1');
 }
 const ok = (): never => back(`ok=${encodeURIComponent(fr.admin.saved)}`);
 const err = (m: string): never => back(`err=${encodeURIComponent(m)}`);
@@ -39,7 +45,7 @@ export async function createReferee(form: FormData) {
   const { code, codeHash } = freshCode(data.referees);
   const id = randomUUID();
   await store.saveReferee({ id, name, teamId, codeHash, active: true, sort: data.referees.length, gen: 1 });
-  back(`shown=${id}&code=${code}`);
+  await show(id, code);
 }
 
 export async function updateReferee(form: FormData) {
@@ -68,7 +74,7 @@ export async function regenerateCode(form: FormData) {
   const ref = r as Referee;
   const { code, codeHash } = freshCode(data.referees.filter((x) => x.id !== ref.id));
   await store.saveReferee({ ...ref, codeHash, gen: ref.gen + 1 });
-  back(`shown=${ref.id}&code=${code}`);
+  await show(ref.id, code);
 }
 
 export async function setRefereeActive(form: FormData) {

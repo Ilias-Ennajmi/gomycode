@@ -315,3 +315,27 @@ describe('photo justificative', () => {
     expect((await postProof(store, REF, proof({ dataUrl: PNG + 'A'.repeat(600_000) }))).status).toBe(413);
   });
 });
+
+describe('retours de relecture', () => {
+  it("une panne du magasin pendant l'envoi d'une photo n'est pas prise pour une mauvaise image", async () => {
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
+    store.putProof = async () => { throw new Error('réseau'); };
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    expect((await postProof(store, REF, { actionId: 'action-0001', dataUrl: PNG, takenAt: NOW })).status).toBe(503);
+  });
+  it("une correction ne peut pas attribuer le relais au coureur d'une autre équipe", async () => {
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
+    const edit = (runnerId: string) => ({ id: 'action-0002', at: NOW, device: 't', kind: 'edit', target: 'action-0001', runnerId });
+    expect((await postActions(store, REF, { actions: [edit('q1')] }, NOW)).status).toBe(400);
+    expect((await postActions(store, ADMIN, { actions: [edit('q1')] }, NOW)).status).toBe(400);
+    expect((await postActions(store, REF, { actions: [edit('r1')] }, NOW)).status).toBe(200);
+  });
+  it("un arbitre désactivé ne vide sa file que dans l'heure, et ses saisies sont signalées", async () => {
+    const off = (deactivatedAt: number): Actor => ({ role: 'referee', referee: referee({ active: false, deactivatedAt }) });
+    const old = read('action-0001', { at: NOW - 5 * 3_600_000 });
+    expect((await postActions(store, off(NOW - 4 * 3_600_000), { actions: [old] }, NOW)).status).toBe(400);
+    const r = await postActions(store, off(NOW - 60_000), { actions: [read('action-0002', { at: NOW - 120_000 })] }, NOW);
+    expect(r.status).toBe(200);
+    expect((await store.load()).actions[0]).toMatchObject({ flag: 'reassigned' });
+  });
+});

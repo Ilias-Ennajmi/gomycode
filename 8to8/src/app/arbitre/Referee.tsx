@@ -147,6 +147,7 @@ function useRefereeData() {
       if (epoch.current !== null && epoch.current !== now) {
         const lost = q.pending().length;
         q.clear();
+        void proofs.clear().catch(() => {});
         if (lost > 0) setWiped(lost);
         setBadId(null);
       }
@@ -180,7 +181,10 @@ function useRefereeData() {
           void proofs
             .flush(async (p) => {
               const res = await fetch('/api/referee/proof', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
-              return res.ok || res.status === 400 || res.status === 403 || res.status === 413 ? 'ok' : 'later';
+              if (res.ok || res.status === 400 || res.status === 403 || res.status === 413) return 'ok';
+              // Le serveur ne connaît pas ce relevé et il n'attend plus dans la file : il a été refusé ou la course vidée.
+              if (res.status === 409 && !q.pending().some((a) => a.id === p.actionId)) return 'drop';
+              return 'later';
             })
             .then((n) => alive && setProofsLeft(n))
             .catch(() => {});

@@ -1,4 +1,5 @@
 import { computeRace } from './race';
+import { parseImage } from './images';
 import { autoPublish } from './rounds';
 import type { Actor } from './session';
 import { buildSnapshot, type PublicSnapshot } from './snapshot';
@@ -89,14 +90,17 @@ function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAc
 }
 
 type Target = Pick<Action, 'kind'> & { teamId?: Id };
+const DRAIN_MS = 3_600_000;
 
 /**
  * Ce qu'un arbitre a le droit d'envoyer : les relevés et pauses de son tapis, et la correction ou
  * l'annulation de ceux-ci (les siens ou ceux de son binôme). Jamais un autre tapis, jamais la course entière.
  * Renvoie l'action marquée, ou `null` si elle est hors de son périmètre.
  */
-function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>): NewAction | null {
-  if (!ref.active && !(ref.deactivatedAt && a.at <= ref.deactivatedAt)) return null;
+function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: number): NewAction | null {
+  // Désactivé : il peut encore vider, dans l'heure, ce que son téléphone gardait d'avant. C'est signalé à l'organisateur.
+  const late = !ref.active;
+  if (late && !(ref.deactivatedAt && a.at <= ref.deactivatedAt && now - ref.deactivatedAt <= DRAIN_MS)) return null;
   let teamId: Id | undefined;
   if (a.kind === 'reading' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
   else if (a.kind === 'void' || a.kind === 'edit') {
@@ -104,7 +108,7 @@ function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>): NewAction
     if (t && (t.kind === 'reading' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
   }
   if (teamId === undefined) return null;
-  if (teamId === ref.teamId) return { ...a, refereeId: ref.id };
+  if (teamId === ref.teamId) return late ? { ...a, refereeId: ref.id, flag: 'reassigned' } : { ...a, refereeId: ref.id };
   // Saisie faite pour son ancien tapis, avant d'en changer : reçue, mais signalée à l'organisateur.
   if (teamId === ref.prevTeamId && ref.movedAt && a.at <= ref.movedAt) return { ...a, refereeId: ref.id, flag: 'reassigned' };
   return null;
@@ -127,7 +131,12 @@ export async function postActions(store: Store, actor: Actor | null, body: unkno
     const bad = (reason: 'bad' | 'scope') => ({ status: 400, body: { error: 'bad_action', reason, id: isObj(raw) ? raw.id : null } });
     const c = clean(raw, data, known, now);
     if (!c) return bad('bad');
-    const a = actor.role === 'admin' ? { ...c, refereeId: null } : scoped(c, actor.referee, targets);
+    // Une correction ne déplace pas un relais vers le coureur d'une autre équipe.
+    if (c.kind === 'edit' && c.runnerId !== undefined) {
+      const teamId = targets.get(c.target)?.teamId;
+      if (!data.runners.some((r) => r.id === c.runnerId && r.teamId === teamId)) return bad('bad');
+    }
+    const a = actor.role === 'admin' ? { ...c, refereeId: null } : scoped(c, actor.referee, targets, now);
     if (!a) return bad('scope');
     known.add(a.id);
     if (!targets.has(a.id)) targets.set(a.id, a as Target);
@@ -192,9 +201,15 @@ export async function postProof(store: Store, actor: Actor | null, body: unknown
   if (a.kind !== 'reading') return { status: 400, body: { error: 'bad_request' } };
   if (actor.role === 'referee' && a.teamId !== actor.referee.teamId && a.refereeId !== actor.referee.id) return { status: 403, body: { error: 'scope' } };
   try {
-    await store.putProof({ actionId: a.id, refereeId: actor.role === 'referee' ? actor.referee.id : null, takenAt: Math.round(body.takenAt), dataUrl: body.dataUrl });
+    parseImage(body.dataUrl);
   } catch {
     return { status: 400, body: { error: 'bad_image' } };
+  }
+  // Une panne du magasin n'est pas une mauvaise image : le téléphone garde la photo et réessaie.
+  try {
+    await store.putProof({ actionId: a.id, refereeId: actor.role === 'referee' ? actor.referee.id : null, takenAt: Math.round(body.takenAt), dataUrl: body.dataUrl });
+  } catch {
+    return { status: 503, body: { error: 'store' } };
   }
   return { status: 200, body: { ok: true } };
 }

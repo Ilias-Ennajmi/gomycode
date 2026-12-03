@@ -116,3 +116,17 @@ describe('minimum par coureur', () => {
     expect(flags.filter((f) => f.kind === 'underMin').map((f) => f.runnerId)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
   });
 });
+
+describe('correction en attente sur un relevé déjà publié', () => {
+  it('une correction qui rend le chiffre douteux retient le tapis et se voit au tour de contrôle', () => {
+    const mk = maker();
+    const a = [mk({ kind: 'start' }, T0), mk(reading('A', 'a1', 0), T0), mk(reading('A', 'a1', 250), T0 + 15 * MIN)];
+    a.push(mk({ kind: 'publish', upTo: { A: 3 } }, T0 + 16 * MIN));
+    a.push(mk({ kind: 'edit', target: a[2].id, dam: 2500 }, T0 + 31 * MIN));
+    const d = data(a);
+    const now = T0 + 36 * MIN;
+    const { full, pub } = races(d, now);
+    expect(roundRows(d, full, pub, 2, now)[0].anomalies.length).toBeGreaterThan(0);
+    expect(autoPublish(d, full, now)).toBeNull();
+  });
+});

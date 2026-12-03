@@ -69,6 +69,10 @@ describe('réglages', () => {
     expect(validateSettings({ ...form, roundMin: '2' })).toEqual({ error: fr.admin.errNumber });
     expect(validateSettings({ ...form, proof: 'peut-être' })).toEqual({ error: fr.admin.errNumber });
   });
+  it('refuse une publication automatique qui tomberait après le tour suivant', () => {
+    expect(validateSettings({ ...form, roundMin: '15', autoPublishMin: '15' })).toEqual({ error: fr.admin.errAuto });
+    expect(validateSettings({ ...form, roundMin: '15', autoPublishMin: '14' })).toMatchObject({ autoPublishMin: 14 });
+  });
   it('refuse un nombre illisible', () => {
     expect(validateSettings({ ...form, maxSpeedKmh: 'vite' })).toEqual({ error: fr.admin.errNumber });
   });

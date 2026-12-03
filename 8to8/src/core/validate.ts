@@ -60,6 +60,7 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
   const minSharePct = int(f.minSharePct, 0, 100);
   const roundMin = int(f.roundMin, 5, 60);
   const autoPublishMin = int(f.autoPublishMin, 0, 30);
+  if (roundMin !== null && autoPublishMin !== null && autoPublishMin >= roundMin) return { error: E.errAuto };
   const proof = f.proof === 'off' || f.proof === 'asked' || f.proof === 'required' ? f.proof : null;
   const notRunAfterMin = int(f.notRunAfterMin, 0, 720);
   const km = (v: unknown) => parseKm(typeof v === 'string' ? v : String(v ?? ''));

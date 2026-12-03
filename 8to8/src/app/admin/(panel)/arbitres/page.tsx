@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { fr } from '@/core/fr';
 import { getStore } from '@/core/store';
 import { Flash } from '../../Flash';
@@ -5,11 +6,12 @@ import { createReferee, deleteReferee, regenerateCode, setRefereeActive, updateR
 
 const A = fr.admin.referees;
 
-export default async function Arbitres({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; shown?: string; code?: string }> }) {
+export default async function Arbitres({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; shown?: string }> }) {
   const q = await searchParams;
   const { teams, referees, actions } = await getStore().load();
   const list = teams.filter((t) => !t.archived).sort((a, b) => a.sort - b.sort);
-  const shown = /^\d{6}$/.test(q.code ?? '') ? referees.find((r) => r.id === q.shown) : undefined;
+  const [shownId, code] = (q.shown ? ((await cookies()).get('e8_code')?.value ?? '') : '').split(':');
+  const shown = /^\d{6}$/.test(code ?? '') ? referees.find((r) => r.id === shownId) : undefined;
   const used = new Set(actions.map((a) => a.refereeId).filter(Boolean));
 
   return (
@@ -22,10 +24,10 @@ export default async function Arbitres({ searchParams }: { searchParams: Promise
         <section className="card code-card" role="status">
           <div>
             <h2>{A.codeFor(shown.name)}</h2>
-            <p className="code-big num">{q.code}</p>
+            <p className="code-big num">{code}</p>
             <p className="muted">{A.codeNote}</p>
           </div>
-          <img src={`/qr?arbitre=${q.code}`} alt={A.qrAlt} width={180} height={180} />
+          <img src={`/qr?arbitre=${code}`} alt={A.qrAlt} width={180} height={180} />
         </section>
       )}
 
