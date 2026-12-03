@@ -50,6 +50,31 @@ réseau, et une saisie renvoyée deux fois n'est comptée qu'une fois. L'écran 
 
 À faire une fois avant la course : ouvrir `/arbitre` sur la tablette **avec** le réseau et se connecter.
 
+## Google Sheet de secours
+
+Une copie lisible de la course dans le Google Drive de l'organisateur, mise à jour chaque minute. Si l'application tombe, les chiffres sont là et la course peut continuer à la main.
+
+**Installation (une fois, environ 5 minutes)**
+
+1. Ouvrir la feuille « 8 to 8 · Sauvegarde course » dans le Drive, puis **Extensions › Apps Script**.
+2. Remplacer le contenu de `Code.gs` par `scripts/backup-sheet.gs`, enregistrer.
+3. Choisir la fonction `setup`, cliquer **Exécuter**, autoriser l'accès. Revenir dans la feuille : coller l'adresse `https://8to8.vercel.app/api/backup` puis la clé `BACKUP_KEY` (variable d'environnement Vercel, jamais écrite dans une cellule).
+
+Ensuite un menu **8 to 8** apparaît dans la feuille (Installer / réparer, Synchroniser maintenant, Accepter une course vide).
+
+**Ce que contient la feuille**
+
+- **Un onglet par tapis** : en haut le total km (formule), le coureur en cours et le bandeau « Mis à jour à … », rouge au-delà de 3 minutes ou en cas d'erreur.
+  - *Tours de 15 min* (A–K) : les 49 lignes (départ + 48 tours), heure du relevé, chiffre du tapis, ajustement (remise à zéro, correction), km ajoutés et cumul (formules), coureur, saisi par, statut, lien photo. Un tour passé sans relevé est en rouge ; « douteux » en orange, « en attente » en jaune.
+  - *Relais* (M–U) : coureur, début, fin, chiffres du tapis, km et durée (formules).
+  - *Par coureur* (W–AC) : km, temps, nombre de relais, sous le minimum (formules sur les relais).
+- **Tableau de bord** (dernier onglet) : la case *Synchro automatique*, le classement, les km par heure avec un graphique, tous les coureurs triés par distance.
+- **Copies** : une copie de la feuille par heure de course dans le dossier Drive « 8to8 sauvegardes », plus une à l'arrivée.
+
+**Saisie à la main** : décocher *Synchro automatique*. La feuille n'est plus réécrite ; il suffit de remplir « Chiffre tapis » à chaque tour (et « Ajustement » après une remise à zéro du tapis) : les totaux, le classement et la grille se recalculent seuls.
+
+**Sécurité** : `GET /api/backup` exige l'en-tête `x-backup-key` (401 sinon, 503 si `BACKUP_KEY` n'est pas réglée). Elle ne fait que lire : aucune publication, aucun téléphone. Si l'application renvoie une erreur ou une course sans équipe, la feuille garde ses chiffres et affiche l'erreur dans le bandeau ; une course soudain sans aucun relevé est refusée tant que l'on n'a pas choisi *Accepter une course vide* (après une répétition remise à zéro).
+
 ## Architecture
 
 - **Next.js** (App Router) sur Vercel. Avant de modifier le code, lire `AGENTS.md`.
