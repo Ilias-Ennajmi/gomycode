@@ -98,14 +98,6 @@ describe('coureurs', () => {
     expect(st.find((x) => x.runnerId === 'a3')).toMatchObject({ dam: 0, stints: 0, sharePct: 0 });
   });
 
-  it("alerte de part au-dessus du plafond, pas à égalité", () => {
-    const race = computeRace(settings, teams, acts(), T0 + 5 * HOUR);
-    const at = (pct: number) => balanceFlags({ ...settings, balance: { ...settings.balance, maxSharePct: pct } }, race, rs, T0 + 5 * HOUR);
-    const share = (1000 / 1310) * 100;
-    expect(at(share).filter((f) => f.kind === 'overShare')).toEqual([]);
-    expect(at(share - 1).filter((f) => f.kind === 'overShare')).toEqual([{ teamId: 'A', runnerId: 'a1', kind: 'overShare' }]);
-  });
-
   it("« n'a pas couru » seulement après le délai", () => {
     const race = computeRace(settings, teams, acts(), T0 + 5 * HOUR);
     const notRun = (now: number) => balanceFlags(settings, race, rs, now).filter((f) => f.kind === 'notRun').map((f) => f.runnerId);
@@ -138,8 +130,8 @@ describe('instantané public', () => {
       settings,
       teams,
       runners: [{ ...runner('a1', 'A'), archived: true }, { ...runner('a2', 'A'), archived: true }, runner('b1', 'B')],
-      media: [],
-      actions: [...start(a), a(reading('A', 'a1', 300), T0 + 20 * MIN)],
+      media: [], referees: [], nudges: [], proofs: [],
+      actions: [...start(a), a(reading('A', 'a1', 300), T0 + 20 * MIN), a({ kind: 'publish', upTo: { A: 99, B: 99 } }, T0 + 21 * MIN)],
     };
     const snap = buildSnapshot(data, T0 + 30 * MIN);
     expect(JSON.stringify(snap)).not.toMatch(/phone|0600000000/);

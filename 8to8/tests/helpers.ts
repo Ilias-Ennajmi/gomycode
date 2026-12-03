@@ -13,7 +13,10 @@ export const settings: Settings = {
   maxSpeedKmh: 25,
   maxJumpDam: 1500,
   milestoneDam: 2500,
-  balance: { maxSharePct: 30, notRunAfterMin: 240, minDam: 0 },
+  balance: { minSharePct: 75, notRunAfterMin: 240 },
+  roundMin: 15,
+  autoPublishMin: 5,
+  proof: 'asked',
   brand: { asicsId: null, planetId: null },
   rehearsal: false,
   screen: { widgets: [], forced: null, banner: null, podiumAt: null },
@@ -30,9 +33,9 @@ export const runner = (id: string, teamId: string, sort = 0): Runner => ({
 /** Fabrique d'actions : identifiants et numéros d'ordre attribués dans l'ordre d'appel. */
 export function maker() {
   let n = 0;
-  return (p: ActionPayload, at: number, device = 't1'): Action => {
+  return (p: ActionPayload, at: number, device = 't1', refereeId: string | null = null): Action => {
     n += 1;
-    return { ...p, id: `a${n}`, at, device, seq: n, receivedAt: at, actor: 'referee' } as Action;
+    return { ...p, id: `a${n}`, at, device, seq: n, receivedAt: at, actor: 'referee', refereeId } as Action;
   };
 }
 

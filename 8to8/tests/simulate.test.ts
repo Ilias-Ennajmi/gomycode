@@ -7,7 +7,7 @@ import { HOUR, T0, runner, settings, team } from './helpers';
 
 const teams = ['A', 'B', 'C', 'D', 'E', 'F'].map((id, i) => team(id, i));
 const runners = teams.flatMap((t, i) => Array.from({ length: 6 + (i % 3) }, (_, k) => runner(`${t.id}${k}`, t.id, k)));
-const data: RaceData = { version: 1, settings, teams, runners, media: [], actions: [] };
+const data: RaceData = { version: 1, settings, teams, runners, media: [], referees: [], nudges: [], proofs: [], actions: [] };
 const asActions = (list: ReturnType<typeof simulate>): Action[] => list.map((a, i) => ({ ...a, seq: i + 1, receivedAt: a.at, actor: 'referee' }) as Action);
 
 describe('course fictive', () => {

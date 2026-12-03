@@ -1,4 +1,4 @@
-import type { Id, Media, NewAction, RaceData, Runner, Settings, Team } from './types';
+import type { Id, Media, NewAction, Nudge, RaceData, Referee, Runner, Settings, Team } from './types';
 import { MemoryStore } from './store-memory';
 import { RpcStore } from './store-rpc';
 
@@ -17,12 +17,20 @@ export interface Store {
   saveRunner(r: Runner): Promise<void>;
   saveMedia(m: Media): Promise<void>;
   /** Équipe ou coureur déjà cité dans le journal : archivé au lieu d'être supprimé. */
-  remove(kind: 'team' | 'runner' | 'media', id: Id): Promise<void>;
+  saveReferee(r: Referee): Promise<void>;
+  addNudge(n: Nudge): Promise<void>;
+  /** Un arbitre déjà cité dans le journal est désactivé au lieu d'être supprimé. */
+  remove(kind: 'team' | 'runner' | 'media' | 'referee', id: Id): Promise<void>;
+  /** Code personnel d'un arbitre, déjà réduit en empreinte. Compteur d'essais séparé de celui du back-office. */
+  checkRefereeCode(codeHash: string, ipHash: string): Promise<{ result: 'ok'; refereeId: Id } | { result: 'bad' | 'rate' }>;
+  /** Photo justificative d'un relevé. Renvoyée deux fois, gardée une fois. */
+  putProof(p: { actionId: Id; refereeId: Id | null; takenAt: number; dataUrl: string }): Promise<void>;
+  getProof(actionId: Id): Promise<{ type: string; bytes: Uint8Array } | null>;
   putImage(dataUrl: string): Promise<Id>;
   getImage(id: Id): Promise<{ type: string; bytes: Uint8Array } | null>;
   checkSecret(kind: SecretKind, secret: string, ipHash: string): Promise<'ok' | 'bad' | 'rate'>;
   setSecret(kind: SecretKind, secret: string): Promise<void>;
-  /** Efface le journal de course. Équipes, coureurs et réglages restent. */
+  /** Efface le journal de course, les photos justificatives et les relances. Équipes, coureurs, arbitres et réglages restent. */
   wipeRace(): Promise<void>;
 }
 

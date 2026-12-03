@@ -22,6 +22,8 @@ $PSQL -c "do \$\$ begin
   if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
 end \$\$;" >/dev/null
 $PSQL -v ON_ERROR_STOP=1 -f supabase/migrations/0001_e8to8_init.sql >/dev/null || { echo "FAIL la migration ne s'applique pas"; exit 1; }
+# La 0002 s'applique par-dessus : toutes les vérifications de la 0001 ci-dessous tournent donc aussi contre elle.
+$PSQL -v ON_ERROR_STOP=1 -f supabase/migrations/0002_e8to8_referees.sql >/dev/null || { echo "FAIL la migration 0002 ne s'applique pas"; exit 1; }
 $PSQL -c "update e8to8.meta set app_key_hash = encode(sha256(convert_to('cle-test', 'UTF8')), 'hex')" >/dev/null
 
 api() { q "select public.e8to8_api('cle-test', '$1', '$2'::jsonb)"; }
@@ -79,7 +81,36 @@ check "anon ne lit pas le journal" "$(qe "set role anon; select count(*) from e8
 check "anon n'appelle pas les fonctions internes" "$(qe "set role anon; select e8to8.load('{}')" | grep -c 'permission denied')" "1"
 check "anon passe par la porte d'entrée" "$(q "set role anon; select public.e8to8_api('cle-test','version')")" "$(api version '{}')"
 
+H1=$(printf 'a%.0s' $(seq 1 64)); H2=$(printf 'b%.0s' $(seq 1 64))
+api save_doc "{\"kind\":\"referee\",\"id\":\"k1\",\"doc\":{\"id\":\"k1\",\"teamId\":\"A\",\"codeHash\":\"$H1\",\"active\":true}}" >/dev/null
+api save_doc "{\"kind\":\"referee\",\"id\":\"k2\",\"doc\":{\"id\":\"k2\",\"teamId\":\"A\",\"codeHash\":\"$H2\",\"active\":false}}" >/dev/null
+check "code d'arbitre reconnu" "$(api check_referee "{\"code_hash\":\"$H1\",\"ip_hash\":\"ip3\"}")" '{"result": "ok", "refereeId": "k1"}'
+check "arbitre désactivé refusé" "$(api check_referee "{\"code_hash\":\"$H2\",\"ip_hash\":\"ip3\"}")" '{"result": "bad"}'
+check "empreinte vide refusée" "$(api check_referee '{"code_hash":"","ip_hash":"ip3"}')" '{"result": "bad"}'
+for i in $(seq 1 40); do api check_referee '{"code_hash":"x","ip_hash":"ip4"}' >/dev/null; done
+check "quarante essais ratés bloquent les arbitres" "$(api check_referee "{\"code_hash\":\"$H1\",\"ip_hash\":\"ip4\"}")" '{"result": "rate"}'
+check "sans bloquer le back-office depuis la même adresse" "$(api check_secret '{"kind":"referee","secret":"4821","ip_hash":"ip4"}')" '{"result": "ok"}'
+check "les arbitres reviennent au chargement" "$(q "select jsonb_array_length(public.e8to8_api('cle-test','load')->'referees')")" "2"
+
+api append '{"actor":"referee","actions":[{"id":"y1","at":2000,"device":"t9","kind":"reading","teamId":"A","runnerId":"r1","dam":150,"refereeId":"k1"}]}' >/dev/null
+check "l'auteur d'une saisie est gardé" "$(q "select doc->>'refereeId' from e8to8.actions where id='y1'")" "k1"
+api remove '{"kind":"referee","id":"k1"}' >/dev/null
+api remove '{"kind":"referee","id":"k2"}' >/dev/null
+check "arbitre cité au journal : désactivé" "$(q "select doc->>'active' from e8to8.docs where kind='referee' and id='k1'")" "false"
+check "arbitre sans saisie : supprimé" "$(q "select count(*) from e8to8.docs where kind='referee' and id='k2'")" "0"
+
+api put_proof '{"actionId":"y1","refereeId":"k1","takenAt":2001,"type":"image/jpeg","base64":"iVBORw0KGgo="}' >/dev/null
+V=$(api version '{}')
+api put_proof '{"actionId":"y1","refereeId":"k1","takenAt":2999,"type":"image/jpeg","base64":"iVBORw0KGgo="}' >/dev/null
+check "photo renvoyée : gardée une fois, version inchangée" "$(q "select count(*) from e8to8.proofs")/$(( $(api version '{}') - V ))" "1/0"
+check "photo relue" "$(api get_proof '{"actionId":"y1"}')" '{"type": "image/jpeg", "base64": "iVBORw0KGgo="}'
+check "photo inconnue" "$(q "select public.e8to8_api('cle-test','get_proof','{\"actionId\":\"zz\"}') is null")" "t"
+check "le chargement ne renvoie pas l'image" "$(q "select public.e8to8_api('cle-test','load')->'proofs'->0->>'takenAt' || '/' || (public.e8to8_api('cle-test','load')->'proofs'->0 ? 'base64')")" "2001/false"
+api save_doc '{"kind":"nudge","id":"n1","doc":{"id":"n1","teamId":"A","at":5,"text":""}}' >/dev/null
+check "anon ne lit pas les photos" "$(qe "set role anon; select count(*) from e8to8.proofs" | grep -c 'permission denied')" "1"
+
 api wipe_race '{}' >/dev/null
+check "vider la course efface photos et relances, garde les arbitres" "$(q "select (select count(*) from e8to8.proofs) || '/' || (select count(*) from e8to8.docs where kind='nudge') || '/' || (select count(*) from e8to8.docs where kind='referee')")" "0/0/1"
 check "vider la course garde les équipes" "$(q "select (select count(*) from e8to8.actions) || '/' || (select count(*) from e8to8.docs where kind='team')")" "0/1"
 
 [ $fail = 0 ] && echo "Tout est bon." || { echo "Des vérifications ont échoué."; exit 1; }

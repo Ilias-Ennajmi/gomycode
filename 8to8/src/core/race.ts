@@ -111,7 +111,11 @@ function overlap(from: number, to: number, list: Interval[]): number {
   return ms;
 }
 
-export function computeRace(settings: Settings, teams: Team[], actions: Action[], now: number): Race {
+/**
+ * `freeze` : par équipe, l'instant où sa vue est figée (sa dernière publication). Le relais en cours
+ * n'accumule pas de temps au-delà.
+ */
+export function computeRace(settings: Settings, teams: Team[], actions: Action[], now: number, freeze?: Record<Id, number>): Race {
   const eff = effectiveActions(actions);
   const live = eff.filter((a) => !a.voided);
 
@@ -151,6 +155,7 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
     let open: Stint | null = null;
     let prevAt = 0;
     let prevDevice = '';
+    let prevReferee: Id | null = null;
     for (const a of live) {
       if (a.kind === 'adjust' && a.teamId === teamId) {
         T.adjustDam += a.dam;
@@ -176,7 +181,9 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
           credit = a.dam - T.lastDam;
           T.lastDam = a.dam;
         }
-        if (a.device !== prevDevice && a.at - prevAt <= TWO_DEVICES_MS) T.anomalies.push({ actionId: a.id, kind: 'twoDevices' });
+        // Deux arbitres du même tapis qui se relaient ont chacun leur téléphone : ce n'est pas une anomalie.
+        const relay = !!a.refereeId && !!prevReferee && a.refereeId !== prevReferee;
+        if (a.device !== prevDevice && !relay && a.at - prevAt <= TWO_DEVICES_MS) T.anomalies.push({ actionId: a.id, kind: 'twoDevices' });
         if (credit >= SPEED_MIN_DAM) {
           const ms = activeMs(prevAt, a.at, pauses);
           if (ms <= 0 || credit / 100 / (ms / 3_600_000) > settings.maxSpeedKmh) T.anomalies.push({ actionId: a.id, kind: 'speed' });
@@ -193,10 +200,12 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
       }
       prevAt = a.at;
       prevDevice = a.device;
+      prevReferee = a.refereeId ?? null;
       T.lastReadingAt = a.at;
     }
 
-    for (const s of T.stints) s.runMs = activeMs(s.startAt, s.endAt ?? now, pauses);
+    const until = Math.min(now, freeze?.[teamId] ?? now);
+    for (const s of T.stints) s.runMs = activeMs(s.startAt, s.endAt ?? Math.max(s.startAt, until), pauses);
     if (open) {
       T.currentRunnerId = open.runnerId;
       T.currentSince = open.startAt;

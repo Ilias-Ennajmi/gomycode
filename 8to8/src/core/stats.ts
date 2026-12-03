@@ -142,24 +142,95 @@ export function runnerStats(race: Race, runners: Runner[]): RunnerStat[] {
   return [...map.values()];
 }
 
-export type BalanceFlag = { teamId: Id; runnerId: Id; kind: 'notRun' | 'overShare' | 'underMin' };
+export type BalanceFlag = { teamId: Id; runnerId: Id; kind: 'notRun' | 'underMin' };
 
-/** Alertes d'équilibre. Rien avant le délai `notRunAfterMin` : en début de course, tout est déséquilibré. */
+/** Temps minimum par coureur : un pourcentage de la part égale (durée de la course ÷ nombre de coureurs). */
+export function minRunMs(settings: Settings, runnerCount: number): number {
+  if (runnerCount <= 0) return 0;
+  return Math.round(((settings.endAt - settings.startAt) / runnerCount) * (settings.balance.minSharePct / 100));
+}
+
+export type BalanceRow = {
+  teamId: Id;
+  minMs: number;
+  /** Temps qu'il reste à courir, tous coureurs confondus, pour que chacun atteigne le minimum. */
+  needMs: number;
+  remainingMs: number;
+  /** Faux quand le temps qui reste ne suffit plus : un seul coureur court à la fois. */
+  feasible: boolean;
+  runners: { runnerId: Id; runMs: number; missingMs: number }[];
+};
+
+export function balanceRows(settings: Settings, race: Race, runners: Runner[], now: number): BalanceRow[] {
+  const remainingMs = Math.max(0, race.endAt - Math.max(now, race.startedAt ?? settings.startAt));
+  const stats = new Map(runnerStats(race, runners).map((s) => [s.runnerId, s]));
+  const byTeam = new Map<Id, Runner[]>();
+  for (const r of runners) if (!r.archived) byTeam.set(r.teamId, [...(byTeam.get(r.teamId) ?? []), r]);
+  const out: BalanceRow[] = [];
+  for (const [teamId, list] of byTeam) {
+    const minMs = minRunMs(settings, list.length);
+    const rows = list
+      .sort((a, b) => a.sort - b.sort)
+      .map((r) => {
+        const runMs = stats.get(r.id)?.runMs ?? 0;
+        return { runnerId: r.id, runMs, missingMs: Math.max(0, minMs - runMs) };
+      });
+    const needMs = rows.reduce((n, r) => n + r.missingMs, 0);
+    out.push({ teamId, minMs, needMs, remainingMs, feasible: needMs <= remainingMs, runners: rows });
+  }
+  return out;
+}
+
+/**
+ * Alertes d'équilibre. « N'a pas couru » : rien avant le délai `notRunAfterMin`, en début de course tout est
+ * déséquilibré. « Sous le minimum » : le coureur ne peut plus atteindre son minimum, même en courant tout le temps restant.
+ */
 export function balanceFlags(settings: Settings, race: Race, runners: Runner[], now: number): BalanceFlag[] {
   if (race.startedAt === null) return [];
   const elapsed = Math.min(now, race.endAt) - race.startedAt;
-  if (elapsed < settings.balance.notRunAfterMin * 60_000) return [];
-  const duration = race.endAt - race.startedAt;
-  const active = new Set(runners.filter((r) => !r.archived).map((r) => r.id));
   const out: BalanceFlag[] = [];
-  for (const s of runnerStats(race, runners)) {
-    if (!active.has(s.runnerId)) continue;
-    const flag = (kind: BalanceFlag['kind']) => out.push({ teamId: s.teamId, runnerId: s.runnerId, kind });
-    if (s.stints === 0) flag('notRun');
-    if (s.sharePct > settings.balance.maxSharePct) flag('overShare');
-    if (settings.balance.minDam > 0 && s.stints > 0 && (s.dam * duration) / elapsed < settings.balance.minDam) flag('underMin');
+  const stats = new Map(runnerStats(race, runners).map((s) => [s.runnerId, s]));
+  for (const row of balanceRows(settings, race, runners, now)) {
+    for (const r of row.runners) {
+      if (elapsed >= settings.balance.notRunAfterMin * 60_000 && (stats.get(r.runnerId)?.stints ?? 0) === 0) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'notRun' });
+      if (r.missingMs > row.remainingMs) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'underMin' });
+    }
   }
   return out;
+}
+
+/**
+ * Ce qu'une publication annonce à l'écran : le changement net entre l'ancien et le nouveau classement publié,
+ * pas tout ce qui s'est passé pendant le quart d'heure. Trois annonces au plus, la tête de course d'abord.
+ */
+export function publishMoments(settings: Settings, teams: Team[], before: Race, after: Race, at: number, key: string | number): Moment[] {
+  const was = new Map(ranking(before, teams).map((r) => [r.teamId, r]));
+  const rows = ranking(after, teams);
+  const overtakes: Moment[] = [];
+  for (const r of rows) {
+    const old = was.get(r.teamId);
+    if (!old || r.totalDam <= 0) continue;
+    // La mieux classée des équipes qui étaient strictement devant et sont maintenant strictement derrière.
+    const passed = rows.find((o) => {
+      const oldO = was.get(o.teamId);
+      return o.teamId !== r.teamId && oldO && oldO.totalDam > old.totalDam && o.totalDam < r.totalDam;
+    });
+    if (passed) overtakes.push({ id: `pov:${key}:${r.teamId}`, at, kind: 'overtake', teamId: r.teamId, otherTeamId: passed.teamId });
+  }
+  const miles: Moment[] = [];
+  const step = settings.milestoneDam;
+  if (step > 0) {
+    const sum = (rs: RankRow[]) => rs.reduce((n, r) => n + Math.max(0, r.totalDam), 0);
+    const ev0 = Math.floor(sum([...was.values()]) / (step * 4));
+    const ev1 = Math.floor(sum(rows) / (step * 4));
+    if (ev1 > ev0) miles.push({ id: `em:${ev1}`, at, kind: 'eventMilestone', dam: ev1 * step * 4 });
+    for (const r of rows) {
+      const k0 = Math.floor(Math.max(0, was.get(r.teamId)?.totalDam ?? 0) / step);
+      const k1 = Math.floor(Math.max(0, r.totalDam) / step);
+      if (k1 > k0) miles.push({ id: `tm:${r.teamId}:${k1}`, at, kind: 'teamMilestone', teamId: r.teamId, dam: k1 * step });
+    }
+  }
+  return [...overtakes, ...miles].slice(0, 3);
 }
 
 /** Distance cumulée par équipe : un point au départ, un par gain, un à l'instant présent. */

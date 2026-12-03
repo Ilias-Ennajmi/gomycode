@@ -24,6 +24,27 @@ export type Runner = {
   archived: boolean;
 };
 
+export type Referee = {
+  id: Id;
+  name: string;
+  /** Le tapis de l'arbitre. */
+  teamId: Id;
+  codeHash: string;
+  active: boolean;
+  sort: number;
+  /** Augmente quand le code est régénéré : les sessions ouvertes avec l'ancien tombent. */
+  gen: number;
+  /** Tapis précédent et heure du changement : ses saisies d'avant restent recevables. */
+  prevTeamId?: Id | null;
+  movedAt?: number | null;
+  deactivatedAt?: number | null;
+};
+
+/** Relance envoyée par l'organisateur aux téléphones d'un tapis. */
+export type Nudge = { id: Id; teamId: Id; at: number; text: string };
+
+export type ProofMeta = { actionId: Id; refereeId: Id | null; takenAt: number; receivedAt: number };
+
 export type Media = { id: Id; kind: 'image' | 'video' | 'sponsor'; title: string; imageId: Id | null; url: string; sort: number };
 
 export type WidgetKey = 'topRunners' | 'records' | 'combined' | 'hourly' | 'spotlight' | 'media' | 'qr' | 'hourRace';
@@ -46,7 +67,13 @@ export type Settings = {
   /** Distances en décamètres : 12,45 km = 1245. */
   maxJumpDam: number;
   milestoneDam: number;
-  balance: { maxSharePct: number; notRunAfterMin: number; minDam: number };
+  /** `minSharePct` : minimum de temps par coureur, en % de la part égale (durée ÷ nombre de coureurs). */
+  balance: { minSharePct: number; notRunAfterMin: number };
+  /** Durée d'un tour de contrôle, en minutes. */
+  roundMin: number;
+  /** Délai avant publication automatique d'un tour, en minutes. 0 : jamais. */
+  autoPublishMin: number;
+  proof: 'off' | 'asked' | 'required';
   brand: { asicsId: Id | null; planetId: Id | null };
   rehearsal: boolean;
   /** Pendant une répétition : les vrais horaires de la course, à remettre quand on la vide. */
@@ -56,7 +83,7 @@ export type Settings = {
   screen: ScreenState;
 };
 
-export type ActionKind = 'start' | 'reading' | 'pause' | 'resume' | 'adjust' | 'edit' | 'void' | 'lock' | 'unlock';
+export type ActionKind = 'start' | 'reading' | 'pause' | 'resume' | 'adjust' | 'edit' | 'void' | 'lock' | 'unlock' | 'publish';
 
 /**
  * Dans un relevé, `runnerId` est le coureur sur le tapis APRÈS le relevé. La distance parcourue
@@ -69,9 +96,11 @@ export type ActionPayload =
   | { kind: 'adjust'; teamId: Id; dam: number; reason: string }
   | { kind: 'edit'; target: Id; dam?: number; runnerId?: Id; newAt?: number }
   | { kind: 'void'; target: Id }
-  | { kind: 'lock' | 'unlock' };
+  | { kind: 'lock' | 'unlock' }
+  /** Rend publics, par équipe, les chiffres jusqu'au numéro d'ordre indiqué (celui que l'organisateur avait sous les yeux). */
+  | { kind: 'publish'; upTo: Record<Id, number> };
 
-export type NewAction = ActionPayload & { id: Id; at: number; device: string };
+export type NewAction = ActionPayload & { id: Id; at: number; device: string; refereeId?: Id | null; flag?: 'reassigned' };
 export type Action = NewAction & { seq: number; receivedAt: number; actor: 'admin' | 'referee' };
 
 export type RaceData = {
@@ -81,4 +110,7 @@ export type RaceData = {
   runners: Runner[];
   media: Media[];
   actions: Action[];
+  referees: Referee[];
+  nudges: Nudge[];
+  proofs: ProofMeta[];
 };

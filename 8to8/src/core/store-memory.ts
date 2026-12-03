@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { withDefaults } from './defaults';
 import { parseImage } from './images';
 import type { SecretKind, Store } from './store';
-import type { Action, Id, Media, NewAction, RaceData, Runner, Settings, Team } from './types';
+import type { Action, Id, Media, NewAction, Nudge, ProofMeta, RaceData, Referee, Runner, Settings, Team } from './types';
 
 type State = {
   version: number;
@@ -14,11 +14,15 @@ type State = {
   media: Media[];
   actions: Action[];
   images: Record<Id, { type: string; base64: string }>;
+  referees: Referee[];
+  nudges: Nudge[];
+  proofs: Record<Id, ProofMeta & { type: string; base64: string }>;
   secrets: Record<SecretKind, string>;
 };
 
 const hash = (v: string) => createHash('sha256').update(v).digest('hex');
 const RATE_MAX = 8;
+const REF_RATE_MAX = 40;
 const RATE_WINDOW_MS = 15 * 60_000;
 
 /** Magasin local pour développer et tester. `file` nul : rien n'est écrit sur disque. */
@@ -28,7 +32,7 @@ export class MemoryStore implements Store {
 
   constructor(private file: string | null) {
     const empty: State = {
-      version: 1, settings: {}, teams: [], runners: [], media: [], actions: [], images: {},
+      version: 1, settings: {}, teams: [], runners: [], media: [], actions: [], images: {}, referees: [], nudges: [], proofs: {},
       secrets: { admin: hash('admin'), referee: hash('1234') },
     };
     if (file && existsSync(file)) {
@@ -51,8 +55,9 @@ export class MemoryStore implements Store {
   }
 
   async load(): Promise<RaceData> {
-    const { version, teams, runners, media, actions } = this.s;
-    return structuredClone({ version, settings: withDefaults(this.s.settings), teams, runners, media, actions });
+    const { version, teams, runners, media, actions, referees, nudges } = this.s;
+    const proofs = Object.values(this.s.proofs).map(({ actionId, refereeId, takenAt, receivedAt }) => ({ actionId, refereeId, takenAt, receivedAt }));
+    return structuredClone({ version, settings: withDefaults(this.s.settings), teams, runners, media, actions, referees, nudges, proofs });
   }
 
   async append(actions: NewAction[], actor: 'admin' | 'referee') {
@@ -94,10 +99,44 @@ export class MemoryStore implements Store {
     this.upsert(this.s.media, m);
   }
 
-  async remove(kind: 'team' | 'runner' | 'media', id: Id): Promise<void> {
+  async saveReferee(r: Referee): Promise<void> {
+    this.upsert(this.s.referees, r);
+  }
+
+  async addNudge(n: Nudge): Promise<void> {
+    this.upsert(this.s.nudges, n);
+  }
+
+  async checkRefereeCode(codeHash: string, ipHash: string): Promise<{ result: 'ok'; refereeId: Id } | { result: 'bad' | 'rate' }> {
+    const now = Date.now();
+    const key = `ref:${ipHash}`;
+    const recent = (this.fails.get(key) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+    if (recent.length >= REF_RATE_MAX) return { result: 'rate' };
+    const found = this.s.referees.find((r) => r.active && r.codeHash === codeHash);
+    if (found) return { result: 'ok', refereeId: found.id };
+    this.fails.set(key, [...recent, now]);
+    return { result: 'bad' };
+  }
+
+  async putProof(p: { actionId: Id; refereeId: Id | null; takenAt: number; dataUrl: string }): Promise<void> {
+    if (this.s.proofs[p.actionId]) return;
+    const { type, base64 } = parseImage(p.dataUrl);
+    this.s.proofs[p.actionId] = { actionId: p.actionId, refereeId: p.refereeId, takenAt: p.takenAt, receivedAt: Date.now(), type, base64 };
+    this.commit();
+  }
+
+  async getProof(actionId: Id) {
+    const img = this.s.proofs[actionId];
+    return img ? { type: img.type, bytes: new Uint8Array(Buffer.from(img.base64, 'base64')) } : null;
+  }
+
+  async remove(kind: 'team' | 'runner' | 'media' | 'referee', id: Id): Promise<void> {
     const a = this.s.actions;
     if (kind === 'media') {
       this.s.media = this.s.media.filter((m) => m.id !== id);
+    } else if (kind === 'referee') {
+      if (a.some((x) => x.refereeId === id)) this.s.referees = this.s.referees.map((r) => (r.id === id ? { ...r, active: false, deactivatedAt: Date.now() } : r));
+      else this.s.referees = this.s.referees.filter((r) => r.id !== id);
     } else if (kind === 'runner') {
       const used = a.some((x) => (x.kind === 'reading' || x.kind === 'edit') && x.runnerId === id);
       if (used) this.s.runners = this.s.runners.map((r) => (r.id === id ? { ...r, archived: true } : r));
@@ -144,6 +183,8 @@ export class MemoryStore implements Store {
 
   async wipeRace(): Promise<void> {
     this.s.actions = [];
+    this.s.proofs = {};
+    this.s.nudges = [];
     this.commit();
   }
 }

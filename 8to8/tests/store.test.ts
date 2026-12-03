@@ -94,6 +94,51 @@ describe('réglages par défaut', () => {
     expect(fmt(DEFAULT_SETTINGS.startAt)).toBe('19/12/2026 08:00');
     expect(fmt(DEFAULT_SETTINGS.endAt)).toBe('19/12/2026 20:00');
     expect(DEFAULT_SETTINGS).toMatchObject({ minTeamSize: 6, maxTeamSize: 8, maxSpeedKmh: 25, maxJumpDam: 1500, milestoneDam: 2500 });
-    expect(DEFAULT_SETTINGS.balance).toEqual({ maxSharePct: 30, notRunAfterMin: 240, minDam: 0 });
+    expect(DEFAULT_SETTINGS.balance).toEqual({ minSharePct: 75, notRunAfterMin: 240 });
+  });
+
+  const ref = (id: string, codeHash: string) => ({ id, name: id, teamId: 'A', codeHash, active: true, sort: 0, gen: 1 });
+
+  it('reconnaît le code d’un arbitre actif, pas celui d’un arbitre désactivé', async () => {
+    await store.saveReferee(ref('k1', 'h1'));
+    await store.saveReferee({ ...ref('k2', 'h2'), active: false });
+    expect(await store.checkRefereeCode('h1', 'ip')).toEqual({ result: 'ok', refereeId: 'k1' });
+    expect(await store.checkRefereeCode('h2', 'ip')).toEqual({ result: 'bad' });
+    expect((await store.load()).referees.map((r) => r.id)).toEqual(['k1', 'k2']);
+  });
+
+  it('bloque après quarante codes faux, sans toucher au compteur du back-office', async () => {
+    await store.saveReferee(ref('k1', 'h1'));
+    for (let i = 0; i < 40; i++) expect((await store.checkRefereeCode('faux', 'ip')).result).toBe('bad');
+    expect((await store.checkRefereeCode('h1', 'ip')).result).toBe('rate');
+    expect(await store.checkSecret('admin', 'admin', 'ip')).toBe('ok');
+  });
+
+  it('désactive un arbitre déjà cité au journal, supprime les autres', async () => {
+    await store.saveReferee(ref('k1', 'h1'));
+    await store.saveReferee(ref('k2', 'h2'));
+    await store.append([{ ...read('x1'), refereeId: 'k1' }], 'referee');
+    await store.remove('referee', 'k1');
+    await store.remove('referee', 'k2');
+    const rs = (await store.load()).referees;
+    expect(rs).toHaveLength(1);
+    expect(rs[0]).toMatchObject({ id: 'k1', active: false });
+    expect((await store.load()).actions[0].refereeId).toBe('k1');
+  });
+
+  it('garde une photo justificative une seule fois, et vider la course l’efface', async () => {
+    await store.putProof({ actionId: 'x1', refereeId: 'k1', takenAt: T0, dataUrl: PIXEL });
+    const v = await store.version();
+    await store.putProof({ actionId: 'x1', refereeId: 'k1', takenAt: T0 + 5, dataUrl: PIXEL });
+    expect(await store.version()).toBe(v);
+    expect((await store.load()).proofs).toMatchObject([{ actionId: 'x1', refereeId: 'k1', takenAt: T0 }]);
+    expect((await store.getProof('x1'))?.type).toBe('image/png');
+    await store.addNudge({ id: 'n1', teamId: 'A', at: T0, text: '' });
+    expect((await store.load()).nudges).toHaveLength(1);
+    await store.wipeRace();
+    const d = await store.load();
+    expect(d.proofs).toEqual([]);
+    expect(d.nudges).toEqual([]);
+    expect(await store.getProof('x1')).toBeNull();
   });
 });

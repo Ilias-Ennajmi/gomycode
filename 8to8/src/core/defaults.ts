@@ -13,7 +13,10 @@ export const DEFAULT_SETTINGS: Settings = {
   maxSpeedKmh: 25,
   maxJumpDam: 1500,
   milestoneDam: 2500,
-  balance: { maxSharePct: 30, notRunAfterMin: 240, minDam: 0 },
+  balance: { minSharePct: 75, notRunAfterMin: 240 },
+  roundMin: 15,
+  autoPublishMin: 5,
+  proof: 'asked',
   brand: { asicsId: null, planetId: null },
   rehearsal: false,
   realTimes: null,
@@ -28,7 +31,10 @@ export function withDefaults(stored: Partial<Settings> | null | undefined): Sett
   return {
     ...DEFAULT_SETTINGS,
     ...s,
-    balance: { ...DEFAULT_SETTINGS.balance, ...s.balance },
+    balance: {
+      minSharePct: s.balance?.minSharePct ?? DEFAULT_SETTINGS.balance.minSharePct,
+      notRunAfterMin: s.balance?.notRunAfterMin ?? DEFAULT_SETTINGS.balance.notRunAfterMin,
+    },
     brand: { ...DEFAULT_SETTINGS.brand, ...s.brand },
     screen: {
       ...DEFAULT_SETTINGS.screen,
