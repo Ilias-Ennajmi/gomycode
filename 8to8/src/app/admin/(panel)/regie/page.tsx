@@ -1,4 +1,5 @@
 import { fr } from '@/core/fr';
+import { Flash, type FlashParams } from '../../Flash';
 import { computeRace } from '@/core/race';
 import { getStore } from '@/core/store';
 import { backToLive, clearBanner, forceMedia, forceWidget, saveRotation, sendBanner, startPodium, stopPodium } from './actions';
@@ -6,7 +7,8 @@ import { backToLive, clearBanner, forceMedia, forceWidget, saveRotation, sendBan
 const R = fr.regie;
 const W = fr.screen.w;
 
-export default async function Regie() {
+export default async function Regie({ searchParams }: { searchParams: FlashParams }) {
+  const flash = await searchParams;
   const data = await getStore().load();
   const s = data.settings.screen;
   const now = Date.now();
@@ -17,6 +19,7 @@ export default async function Regie() {
   return (
     <>
       <h1>{fr.admin.nav.director}</h1>
+      <Flash {...flash} />
       <p className="muted">{R.intro}</p>
 
       {s.forced && (

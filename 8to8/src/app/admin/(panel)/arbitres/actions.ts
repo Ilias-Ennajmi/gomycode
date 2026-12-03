@@ -1,0 +1,89 @@
+'use server';
+
+import { randomInt, randomUUID } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { fr } from '@/core/fr';
+import { hashCode, requireRole } from '@/core/session';
+import { getStore } from '@/core/store';
+import type { Referee } from '@/core/types';
+
+const A = fr.admin.referees;
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+
+function back(query: string): never {
+  revalidatePath('/admin', 'layout');
+  redirect(`/admin/arbitres?${query}`);
+}
+const ok = (): never => back(`ok=${encodeURIComponent(fr.admin.saved)}`);
+const err = (m: string): never => back(`err=${encodeURIComponent(m)}`);
+
+/** Un code à six chiffres qu'aucun autre arbitre n'a. Il n'est montré qu'une fois ; seule son empreinte est gardée. */
+function freshCode(others: Referee[]): { code: string; codeHash: string } {
+  const used = new Set(others.map((r) => r.codeHash));
+  for (;;) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const codeHash = hashCode(code);
+    if (!used.has(codeHash)) return { code, codeHash };
+  }
+}
+
+export async function createReferee(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const data = await store.load();
+  const name = str(form, 'name');
+  const teamId = str(form, 'teamId');
+  if (name.length < 1 || name.length > 40) err(A.errName);
+  if (!data.teams.some((t) => t.id === teamId && !t.archived)) err(A.errTeam);
+  const { code, codeHash } = freshCode(data.referees);
+  const id = randomUUID();
+  await store.saveReferee({ id, name, teamId, codeHash, active: true, sort: data.referees.length, gen: 1 });
+  back(`shown=${id}&code=${code}`);
+}
+
+export async function updateReferee(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const data = await store.load();
+  const r = data.referees.find((x) => x.id === str(form, 'id'));
+  if (!r) err(A.errGone);
+  const ref = r as Referee;
+  const name = str(form, 'name');
+  const teamId = str(form, 'teamId');
+  if (name.length < 1 || name.length > 40) err(A.errName);
+  if (!data.teams.some((t) => t.id === teamId)) err(A.errTeam);
+  // Changement de tapis : ses saisies d'avant, peut-être encore dans son téléphone, restent recevables.
+  const moved = teamId !== ref.teamId ? { prevTeamId: ref.teamId, movedAt: Date.now() } : {};
+  await store.saveReferee({ ...ref, name, teamId, ...moved });
+  ok();
+}
+
+export async function regenerateCode(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const data = await store.load();
+  const r = data.referees.find((x) => x.id === str(form, 'id'));
+  if (!r) err(A.errGone);
+  const ref = r as Referee;
+  const { code, codeHash } = freshCode(data.referees.filter((x) => x.id !== ref.id));
+  await store.saveReferee({ ...ref, codeHash, gen: ref.gen + 1 });
+  back(`shown=${ref.id}&code=${code}`);
+}
+
+export async function setRefereeActive(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const r = (await store.load()).referees.find((x) => x.id === str(form, 'id'));
+  if (!r) err(A.errGone);
+  const ref = r as Referee;
+  const active = str(form, 'active') === '1';
+  await store.saveReferee({ ...ref, active, deactivatedAt: active ? null : Date.now() });
+  ok();
+}
+
+export async function deleteReferee(form: FormData) {
+  await requireRole('admin');
+  await getStore().remove('referee', str(form, 'id'));
+  ok();
+}

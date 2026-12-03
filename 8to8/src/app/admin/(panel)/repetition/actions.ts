@@ -1,8 +1,11 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
+import { teamOfAction } from '@/core/publish';
+import { currentRound, roundAt } from '@/core/rounds';
 import { requireRole } from '@/core/session';
 import { simulate } from '@/core/simulate';
 import { getStore } from '@/core/store';
@@ -13,7 +16,7 @@ const HOUR = 3_600_000;
 
 function back(flag: 'ok' | 'err', message: string): never {
   revalidatePath('/', 'layout');
-  redirect(`/admin/repetition?${flag}=${encodeURIComponent(message)}`);
+  redirect(`/admin/reglages?${flag}=${encodeURIComponent(message)}#test`);
 }
 
 /** Où placer « maintenant » dans la course fictive : temps écoulé depuis le départ (négatif = avant le départ). */
@@ -45,6 +48,16 @@ export async function startRehearsal(form: FormData) {
   await store.saveSettings({ startAt, endAt: settings.endAt, rehearsal: true, realTimes: real, epoch: now, screen: { ...data.settings.screen, podiumAt: null, forced: null, banner: null } });
   const actions = simulate({ ...data, settings, actions: [] }, now, Math.floor(now / 1000) % 100_000);
   for (let i = 0; i < actions.length; i += 400) await store.append(actions.slice(i, i + 400), 'admin');
+  // Tout est publié jusqu'au dernier tour : il reste quelques relevés en attente pour essayer la publication.
+  const after = await store.load();
+  const k = currentRound(settings, now);
+  const byId = new Map(after.actions.map((a) => [a.id, a]));
+  const upTo: Record<string, number> = {};
+  for (const a of after.actions) {
+    const t = teamOfAction(a, byId);
+    if (t && (k === null || a.at <= roundAt(settings, k))) upTo[t] = Math.max(upTo[t] ?? 0, a.seq);
+  }
+  if (Object.keys(upTo).length > 0) await store.append([{ id: randomUUID(), at: now, device: 'test', kind: 'publish', upTo }], 'admin');
   back('ok', R.filled(actions.length));
 }
 

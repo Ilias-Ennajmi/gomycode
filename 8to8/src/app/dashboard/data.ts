@@ -1,14 +1,22 @@
 import 'server-only';
 import { paceMsPerKm } from '@/core/km';
+import { runAutoPublish } from '@/core/api';
+import { lastPublish, publishedActions, publishTimes } from '@/core/publish';
 import { computeRace } from '@/core/race';
-import { balanceFlags, hourly, ranking, runnerStats } from '@/core/stats';
+import { currentRound, roundRows } from '@/core/rounds';
+import { balanceFlags, balanceRows, hourly, ranking, runnerStats } from '@/core/stats';
 import { getStore } from '@/core/store';
 
 /** Tout ce que montrent le tableau de bord, les résultats et les exports, calculé d'un seul coup. */
 export async function loadDashboard() {
-  const data = await getStore().load();
+  const store = getStore();
   const now = Date.now();
+  // Le filet de sécurité tourne aussi quand seul le tableau de bord est ouvert.
+  await runAutoPublish(store, now);
+  const data = await store.load();
   const race = computeRace(data.settings, data.teams, data.actions, now);
+  const published = computeRace(data.settings, data.teams, publishedActions(data.actions), now, publishTimes(data.actions));
+  const k = currentRound(data.settings, now);
   const rows = ranking(race, data.teams);
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const runnerById = new Map(data.runners.map((r) => [r.id, r]));
@@ -20,7 +28,10 @@ export async function loadDashboard() {
     return { ...r, team: teamById.get(r.teamId)!, race: T, runMs, runDam, paceMs: paceMsPerKm(runDam, runMs), switches: Math.max(0, T.stints.length - 1) };
   });
   return {
-    data, now, race, teams, stats, runnerById, teamById,
+    data, now, race, published, teams,
+    round: { k, rows: k === null ? [] : roundRows(data, race, published, k, now) },
+    lastPublishAt: lastPublish(data.actions)?.at ?? null, stats, runnerById, teamById,
+    balance: balanceRows(data.settings, race, data.runners, now),
     flags: balanceFlags(data.settings, race, data.runners, now),
     curves: hourly(race, teams.map((t) => t.team), now),
   };

@@ -10,6 +10,8 @@ const D = fr.dash;
 export default async function Resultats() {
   const d = await loadDashboard();
   const date = formatLongDate(d.data.settings.startAt);
+  const hm = (ms: number) => formatDuration(ms).replace(/:\d\d$/, '');
+  const under = d.balance.flatMap((b) => b.runners.filter((r) => r.missingMs > 0).map((r) => ({ ...r, teamId: b.teamId, minMs: b.minMs })));
   return (
     <>
       <div className="results-head">
@@ -41,6 +43,20 @@ export default async function Resultats() {
           </tbody>
         </table>
       </div>
+
+      {d.data.settings.balance.minSharePct > 0 && d.race.status === 'finished' && (
+        <section>
+          <h2>{D.underMin}</h2>
+          {under.length === 0 ? <p className="muted">{D.underMinNone}</p> : (
+            <ul>
+              {under.map((u) => {
+                const r = d.runnerById.get(u.runnerId);
+                return <li key={u.runnerId}>{r?.firstName} {r?.lastName} · {d.teamById.get(u.teamId)?.name} · {D.underMinRow(hm(u.runMs), hm(u.minMs))}</li>;
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       {d.teams.map((t) => (
         <section key={t.teamId}>

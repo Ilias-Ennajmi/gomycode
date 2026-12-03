@@ -5,10 +5,10 @@ import { useEffect } from 'react';
 
 /**
  * Rafraîchit la page quand la course a changé. On ne demande au serveur que le numéro de version
- * (réponse minuscule) ; la page entière n'est recalculée que s'il a bougé, ou une fois par minute
+ * (réponse minuscule) ; la page entière n'est recalculée que s'il a bougé, ou à intervalle régulier
  * pour les valeurs qui dépendent de l'heure.
  */
-export function AutoRefresh({ ms }: { ms: number }) {
+export function AutoRefresh({ ms, every = 60_000 }: { ms: number; every?: number }) {
   const router = useRouter();
   useEffect(() => {
     let version: number | null = null;
@@ -20,7 +20,7 @@ export function AutoRefresh({ ms }: { ms: number }) {
         const body = (await res.json()) as { v: number };
         const changed = version !== null && body.v !== version;
         version = body.v;
-        if (changed || Date.now() - last > 60_000) {
+        if (changed || Date.now() - last > every) {
           last = Date.now();
           router.refresh();
         }
@@ -29,6 +29,6 @@ export function AutoRefresh({ ms }: { ms: number }) {
       }
     }, ms);
     return () => clearInterval(t);
-  }, [router, ms]);
+  }, [router, ms, every]);
   return null;
 }

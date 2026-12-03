@@ -3,6 +3,7 @@
 import { useAnimatedNumber } from '@/client/useAnimatedNumber';
 import { fr } from '@/core/fr';
 import { formatDuration, formatKm } from '@/core/km';
+import { formatClock } from '@/core/time';
 import type { PublicSnapshot, SnapRunner, SnapTeam } from '@/core/snapshot';
 import { Avatar } from '../Avatar';
 
@@ -58,7 +59,14 @@ export function Classement({ snapshot, now }: { snapshot: PublicSnapshot; now: n
 
   return (
     <section className="board">
-      <h2 className="board-title">{fr.screen.ranking}</h2>
+      <h2 className="board-title">
+        {fr.screen.ranking}
+        {snapshot.publishedAt !== null && snapshot.startedAt !== null && (
+          <span className="board-stamp" key={snapshot.publishedAt}>
+            <b>{fr.screen.updated}</b> {fr.screen.updatedAt(formatClock(snapshot.publishedAt).slice(0, 5))}
+          </span>
+        )}
+      </h2>
       {stable.length === 0 ? (
         <p className="board-empty">{fr.screen.noTeams}</p>
       ) : (

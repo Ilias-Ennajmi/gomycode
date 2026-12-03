@@ -6,8 +6,8 @@ import { LoginCard } from '../../LoginCard';
 
 export const metadata = { title: `${fr.login.refereeTitle}` };
 
-export default async function ArbitreLogin({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+export default async function ArbitreLogin({ searchParams }: { searchParams: Promise<{ err?: string; code?: string }> }) {
   if (await hasRole('referee')) redirect('/arbitre');
-  const { err } = await searchParams;
-  return <LoginCard title={fr.login.refereeTitle} label={fr.login.pin} pin action={loginReferee} err={err} />;
+  const { err, code } = await searchParams;
+  return <LoginCard title={fr.login.refereeTitle} label={fr.login.pin} pin action={loginReferee} err={err} value={/^\d{6}$/.test(code ?? '') ? code : undefined} />;
 }

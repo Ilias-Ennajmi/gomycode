@@ -6,7 +6,7 @@ import { loadDashboard } from '../data';
 
 const D = fr.dash;
 
-export default async function Journal() {
+export default async function Journal({ searchParams }: { searchParams: Promise<{ arbitre?: string }> }) {
   const d = await loadDashboard();
   const eff = new Map(d.race.effective.map((a) => [a.id, a]));
   const byId = new Map(d.data.actions.map((a) => [a.id, a]));
@@ -32,6 +32,7 @@ export default async function Journal() {
         const t = byId.get(a.target);
         return `${D.kinds.void} · ${t ? describe(t) : a.target}`;
       }
+      case 'publish': return `${a.device === 'auto' ? D.kinds.publishAuto : D.kinds.publish} · ${Object.keys(a.upTo).map((id) => team(id)).join(', ')}`;
       case 'edit': {
         const t = byId.get(a.target);
         const parts = [
@@ -44,11 +45,20 @@ export default async function Journal() {
     }
   };
 
-  const list = [...d.data.actions].sort((a, b) => b.seq - a.seq);
+  const refs = new Map(d.data.referees.map((r) => [r.id, r.name]));
+  const proofs = new Set(d.data.proofs.map((p) => p.actionId));
+  const only = (await searchParams).arbitre;
+  const list = [...d.data.actions].filter((a) => !only || a.refereeId === only).sort((a, b) => b.seq - a.seq);
   return (
     <>
       <h1>{D.nav.journal}</h1>
       <p className="muted">{D.journalIntro}</p>
+      {refs.size > 0 && (
+        <p className="dash-filter">
+          <a href="/dashboard/journal" data-on={!only}>{D.all}</a>
+          {[...refs].map(([id, name]) => <a key={id} href={`/dashboard/journal?arbitre=${id}`} data-on={only === id}>{name}</a>)}
+        </p>
+      )}
       {list.length === 0 ? (
         <p className="muted">{D.empty}</p>
       ) : (
@@ -66,7 +76,7 @@ export default async function Journal() {
                       {e?.voided && <span className="tag">{D.voided}</span>}
                       {e?.edited && <span className="tag">{D.edited}</span>}
                     </td>
-                    <td>{D.actor[a.actor]}</td>
+                    <td>{a.device === 'auto' ? D.kinds.auto : a.refereeId ? (refs.get(a.refereeId) ?? D.actor.referee) : D.actor[a.actor]}{proofs.has(a.id) && <a className="tag" href={`/preuve/${a.id}`} target="_blank" rel="noreferrer">{D.round.photo}</a>}</td>
                     <td>{a.device}</td>
                   </tr>
                 );

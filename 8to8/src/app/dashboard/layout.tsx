@@ -15,6 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <Shell wide>
       <nav className="dash-nav">
         <Link href="/dashboard">{D.nav.live}</Link>
+        <Link href="/dashboard/arbitres">{D.refs.nav}</Link>
         <Link href="/dashboard/journal">{D.nav.journal}</Link>
         <Link href="/dashboard/resultats">{D.nav.results}</Link>
         <span className="muted">{D.nav.exports} :</span>

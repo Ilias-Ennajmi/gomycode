@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { fr } from '@/core/fr';
+import { pendingActions } from '@/core/publish';
 import { computeRace } from '@/core/race';
 import { requireRole } from '@/core/session';
 import { getStore } from '@/core/store';
@@ -57,6 +59,11 @@ export async function startPodium(form: FormData) {
   await requireRole('admin');
   const data = await getStore().load();
   const finished = computeRace(data.settings, data.teams, data.actions, Date.now()).status === 'finished';
+  // Le podium montre le classement publié : il ne part pas tant qu'un relevé attend.
+  if (finished && Object.values(pendingActions(data.actions)).some((l) => l.length > 0)) {
+    const back = form.get('back') === 'remote' ? '/admin/telecommande' : '/admin/regie';
+    redirect(`${back}?err=${encodeURIComponent(fr.rehearsal.podiumPending)}`);
+  }
   await update((s) => (finished ? { ...s, podiumAt: Date.now() + 1500, forced: null } : s), form);
 }
 

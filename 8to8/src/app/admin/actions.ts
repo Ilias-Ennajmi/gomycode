@@ -104,8 +104,8 @@ export async function saveSettings(form: FormData) {
   const patch = validateSettings({
     name: form.get('name'), date: form.get('date'), start: form.get('start'), end: form.get('end'),
     minTeamSize: form.get('minTeamSize'), maxTeamSize: form.get('maxTeamSize'), maxSpeedKmh: form.get('maxSpeedKmh'),
-    maxJumpKm: form.get('maxJumpKm'), milestoneKm: form.get('milestoneKm'), maxSharePct: form.get('maxSharePct'),
-    notRunAfterMin: form.get('notRunAfterMin'), minKm: form.get('minKm'),
+    maxJumpKm: form.get('maxJumpKm'), milestoneKm: form.get('milestoneKm'), minSharePct: form.get('minSharePct'),
+    notRunAfterMin: form.get('notRunAfterMin'), roundMin: form.get('roundMin'), autoPublishMin: form.get('autoPublishMin'), proof: form.get('proof'),
   });
   if ('error' in patch) back('/admin/reglages', 'err', patch.error);
   // Pendant une répétition les horaires affichés sont fictifs : on ne les enregistre pas comme les vrais.
@@ -131,7 +131,7 @@ export async function saveBrand(form: FormData) {
 export async function saveSecrets(form: FormData) {
   await requireRole('admin');
   const store = getStore();
-  for (const kind of ['referee', 'admin'] as const) {
+  for (const kind of ['admin'] as const) {
     const v = str(form, kind);
     if (v === '') continue;
     if (v.length < 4 || v.length > 100) back('/admin/reglages', 'err', E.errSecret);

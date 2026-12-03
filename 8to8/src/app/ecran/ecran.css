@@ -382,3 +382,13 @@
   100% { opacity: 0; transform: translateY(40px); }
 }
 @media (prefers-reduced-motion: reduce) { .arrival { animation: none; } .w-sprint i { transition: none; } }
+
+/* Heure de la dernière publication ; l'étiquette s'allume quelques secondes quand le classement vient de changer. */
+.board-title { display: flex; align-items: baseline; gap: 24px; }
+.board-stamp { font: 500 22px/1 var(--body, inherit); letter-spacing: 0; text-transform: none; color: var(--mist); }
+.board-stamp b { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; animation: stamp 8s ease-out both; }
+@keyframes stamp {
+  0%, 60% { background: var(--volt); color: #00003c; }
+  100% { background: transparent; color: var(--mist); }
+}
+@media (prefers-reduced-motion: reduce) { .board-stamp b { animation: none; } }

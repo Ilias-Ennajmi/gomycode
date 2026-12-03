@@ -74,3 +74,18 @@ tr[data-over='true'] td:first-child { font-weight: 700; }
   .card { border-color: #999; break-inside: avoid; }
   h2 { break-after: avoid; }
 }
+
+/* Tour de contrôle */
+.round-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.round-head strong { font-size: 20px; }
+.round-head p { margin: 4px 0 0; }
+.round-tools, .round-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.round-act { justify-content: flex-end; }
+.round-refs { display: block; }
+.round-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #fde3e1; color: #7a1610; margin-right: 6px; }
+.round-pill[data-ok='true'] { background: #dff5ea; color: #0b4f33; }
+.round-table .chip-warn { margin-right: 4px; white-space: nowrap; }
+.round-table tr[data-state='wait'] td:first-child { box-shadow: inset 4px 0 0 #e0483c; }
+.dash-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-filter a { padding: 4px 12px; border-radius: 999px; background: #eceef8; text-decoration: none; color: inherit; font-size: 14px; }
+.dash-filter a[data-on='true'] { background: #00003c; color: #fff; }

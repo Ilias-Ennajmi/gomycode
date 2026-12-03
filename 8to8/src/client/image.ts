@@ -19,12 +19,12 @@ function load(file: File): Promise<HTMLImageElement> {
   });
 }
 
-export type ShrinkMode = 'photo' | 'logo' | 'picture';
+export type ShrinkMode = 'photo' | 'logo' | 'picture' | 'proof';
 
 /**
  * Réduit une image dans le navigateur avant envoi.
  * photo : carré de 256 px recadré au centre, JPEG. logo : 800 px au plus, PNG (transparence gardée).
- * picture : 1600 px au plus, JPEG.
+ * picture : 1600 px au plus, JPEG. proof : photo justificative, 1024 px au plus, JPEG léger (une centaine de ko).
  */
 export async function shrinkImage(file: File, mode: ShrinkMode): Promise<string> {
   const img = await load(file);
@@ -41,7 +41,7 @@ export async function shrinkImage(file: File, mode: ShrinkMode): Promise<string>
       canvas.width = Math.round(img.naturalWidth * k);
       canvas.height = Math.round(img.naturalHeight * k);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (mode === 'picture') {
+      if (mode !== 'logo') {
         // Le JPEG n'a pas de transparence : un logo détouré se retrouverait sur fond noir.
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -50,16 +50,17 @@ export async function shrinkImage(file: File, mode: ShrinkMode): Promise<string>
     }
   };
 
-  let max = mode === 'photo' ? 256 : mode === 'logo' ? 800 : 1600;
+  let max = mode === 'photo' ? 256 : mode === 'logo' ? 800 : mode === 'proof' ? 1024 : 1600;
+  const limit = mode === 'proof' ? 160_000 : MAX_BYTES;
   for (let i = 0; i < 6; i++) {
     draw(max);
     if (mode === 'logo') {
       const png = canvas.toDataURL('image/png');
       if (bytesOf(png) <= MAX_BYTES) return png;
     } else {
-      for (const q of [0.85, 0.7, 0.55]) {
+      for (const q of mode === 'proof' ? [0.6, 0.45] : [0.85, 0.7, 0.55]) {
         const jpg = canvas.toDataURL('image/jpeg', q);
-        if (bytesOf(jpg) <= MAX_BYTES) return jpg;
+        if (bytesOf(jpg) <= limit) return jpg;
       }
     }
     max = Math.round(max * 0.75);

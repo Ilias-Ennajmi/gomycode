@@ -5,6 +5,7 @@ import { addAdjustment } from './actions';
 import { AutoRefresh } from './AutoRefresh';
 import { Balance } from './Balance';
 import { loadDashboard } from './data';
+import { Round } from './Round';
 import { HourlyChart } from './HourlyChart';
 import { Timeline } from './Timeline';
 
@@ -24,7 +25,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
 
   return (
     <>
-      <AutoRefresh ms={5000} />
+      <AutoRefresh ms={5000} every={15_000} />
       <h1>{D.title}</h1>
       <Flash {...flash} />
 
@@ -38,7 +39,11 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
         <div className="tile"><span>{D.combined}</span><strong className="num">{formatKm(combined)} {fr.common.km}</strong></div>
       </div>
 
+      <h2>{D.round.heading}</h2>
+      <Round d={d} />
+
       <h2>{D.teams}</h2>
+      <p className="muted">{D.round.fullNote}</p>
       <div className="card table-wrap">
         <table className="grid">
           <thead>
@@ -70,7 +75,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
       <HourlyChart from={from} to={race.endAt} series={d.teams.map((t) => ({ id: t.teamId, name: t.team.name, color: t.team.color, points: d.curves.find((c) => c.teamId === t.teamId)?.points ?? [] }))} />
 
       <h2>{D.balance}</h2>
-      <p className="muted">{D.balanceNote(data.settings.balance.maxSharePct)}</p>
+      <p className="muted">{D.balanceNote(data.settings.balance.minSharePct)}</p>
       <Balance d={d} />
 
       <h2>{D.timeline}</h2>

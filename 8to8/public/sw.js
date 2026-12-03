@@ -1,6 +1,6 @@
 // Garde la page de l'arbitre utilisable sans réseau : la page elle-même, ses scripts, polices et photos.
 // Les données de course ne passent pas par ici : elles vivent dans le stockage de la page.
-const CACHE = 'e8-arbitre-v2';
+const CACHE = 'e8-arbitre-v3';
 const STATIC = [/^\/_next\/static\//, /^\/img\//, /^\/brand\//];
 
 // Dès l'installation, on garde la page et tout ce qu'elle charge. Sans cela, une tablette connectée une

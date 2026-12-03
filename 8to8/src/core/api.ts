@@ -178,6 +178,27 @@ export function refereeView(data: RaceData, actor: Actor) {
   };
 }
 
+/** Reçoit la photo justificative d'un relevé. Renvoyée deux fois, elle n'est gardée qu'une fois. */
+export async function postProof(store: Store, actor: Actor | null, body: unknown): Promise<ApiResult> {
+  if (actor === null) return { status: 401, body: { error: 'auth' } };
+  if (!isObj(body) || typeof body.actionId !== 'string' || typeof body.dataUrl !== 'string' || typeof body.takenAt !== 'number' || !Number.isFinite(body.takenAt)) {
+    return { status: 400, body: { error: 'bad_request' } };
+  }
+  if (body.dataUrl.length > 560_000) return { status: 413, body: { error: 'too_big' } };
+  const data = await store.load();
+  const a = data.actions.find((x) => x.id === body.actionId);
+  // Le relevé n'est pas encore arrivé : le téléphone réessaiera après l'avoir envoyé.
+  if (!a) return { status: 409, body: { error: 'unknown_action' } };
+  if (a.kind !== 'reading') return { status: 400, body: { error: 'bad_request' } };
+  if (actor.role === 'referee' && a.teamId !== actor.referee.teamId && a.refereeId !== actor.referee.id) return { status: 403, body: { error: 'scope' } };
+  try {
+    await store.putProof({ actionId: a.id, refereeId: actor.role === 'referee' ? actor.referee.id : null, takenAt: Math.round(body.takenAt), dataUrl: body.dataUrl });
+  } catch {
+    return { status: 400, body: { error: 'bad_image' } };
+  }
+  return { status: 200, body: { ok: true } };
+}
+
 let lastAuto = 0;
 /** La publication automatique n'est évaluée qu'une fois toutes les dix secondes par serveur. */
 const AUTO_EVERY_MS = 10_000;

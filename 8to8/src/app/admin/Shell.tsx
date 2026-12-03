@@ -17,16 +17,16 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
           <strong>8 to 8</strong>
         </Link>
         <nav>
-          <Link href="/admin">{N.teams}</Link>
-          <Link href="/admin/reglages">{N.settings}</Link>
-          <Link href="/admin/medias">{N.media}</Link>
-          <Link href="/admin/regie">{N.director}</Link>
-          <Link href="/admin/telecommande">{N.remote}</Link>
-          <Link href="/admin/repetition">{N.rehearsal}</Link>
-          <span className="adm-sep" />
           <Link href="/dashboard">{N.dashboard}</Link>
           <Link href="/arbitre">{N.referee}</Link>
           <a href="/ecran" target="_blank" rel="noreferrer">{N.screen}</a>
+          <span className="adm-sep" />
+          <Link href="/admin">{N.teams}</Link>
+          <Link href="/admin/arbitres">{N.referees}</Link>
+          <Link href="/admin/reglages">{N.settings}</Link>
+          <Link href="/admin/regie">{N.director}</Link>
+          <Link href="/admin/telecommande">{N.remote}</Link>
+          <Link href="/admin/medias">{N.media}</Link>
         </nav>
         {settings.rehearsal && <span className="chip-rehearsal">{fr.common.rehearsal}</span>}
         <form action={logoutAdmin}><button className="b b-text b-on-dark">{fr.common.logout}</button></form>

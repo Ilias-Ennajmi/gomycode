@@ -8,17 +8,17 @@ const T = fr.admin.media;
 
 export default async function Medias({ searchParams }: { searchParams: FlashParams }) {
   const flash = await searchParams;
-  const { media } = await getStore().load();
+  const { media, teams, runners } = await getStore().load();
   const list = [...media].sort((a, b) => a.sort - b.sort);
-
-  return (
-    <>
-      <h1>{fr.admin.nav.media}</h1>
-      <p className="muted">{T.intro}</p>
-      <Flash {...flash} />
-      {list.length === 0 && <p className="muted">{T.none}</p>}
+  const active = teams.filter((t) => !t.archived).sort((a, b) => a.sort - b.sort);
+  const people = runners.filter((r) => !r.archived);
+  const group = (title: string, note: string, items: typeof list) => (
+    <section>
+      <h2>{title} <small className="muted">{items.length}</small></h2>
+      <p className="muted">{note}</p>
+      {items.length === 0 && <p className="muted">{T.none}</p>}
       <ul className="media-list">
-        {list.map((m) => (
+        {items.map((m) => (
           <li key={m.id} className="card">
             {m.imageId ? <img src={`/img/${m.imageId}`} alt="" /> : <span className="media-video">▶</span>}
             <div>
@@ -29,8 +29,58 @@ export default async function Medias({ searchParams }: { searchParams: FlashPara
           </li>
         ))}
       </ul>
+    </section>
+  );
 
-      <h2>{T.add}</h2>
+  return (
+    <>
+      <h1>{fr.admin.nav.media}</h1>
+      <p className="muted">{T.intro}</p>
+      <Flash {...flash} />
+      <nav className="dash-filter">
+        <a href="#partenaires">{T.partners}</a><a href="#equipes">{T.teamLogos}</a><a href="#participants">{T.people}</a><a href="#ecran">{T.screen}</a><a href="#ajouter">{T.add}</a>
+      </nav>
+
+      <div id="partenaires">{group(T.partners, T.partnersNote, list.filter((m) => m.kind === 'sponsor'))}</div>
+
+      <section id="equipes">
+        <h2>{T.teamLogos} <small className="muted">{active.filter((t) => t.logoId).length}/{active.length}</small></h2>
+        <p className="muted">{T.teamLogosNote}</p>
+        <div className="media-grid">
+          {active.map((t) => (
+            <a key={t.id} href={`/admin/equipes/${t.id}`} className="card media-tile" data-missing={!t.logoId}>
+              {t.logoId ? <img src={`/img/${t.logoId}`} alt="" /> : <span className="media-empty" style={{ background: t.color }}>{t.name.slice(0, 1)}</span>}
+              <strong>{t.name}</strong>
+              <span className="muted">{t.logoId ? T.change : T.missing}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section id="participants">
+        <h2>{T.people} <small className="muted">{people.filter((r) => r.photoId).length}/{people.length}</small></h2>
+        <p className="muted">{T.peopleNote}</p>
+        {active.map((t) => {
+          const own = people.filter((r) => r.teamId === t.id).sort((a, b) => a.sort - b.sort);
+          return (
+            <div key={t.id} className="media-team">
+              <h3><a href={`/admin/equipes/${t.id}`}>{t.name}</a> <small className="muted">{own.filter((r) => r.photoId).length}/{own.length}</small></h3>
+              <div className="media-grid media-faces">
+                {own.map((r) => (
+                  <a key={r.id} href={`/admin/equipes/${t.id}`} className="media-tile" data-missing={!r.photoId}>
+                    {r.photoId ? <img src={`/img/${r.photoId}`} alt="" /> : <span className="media-empty" style={{ background: t.color }}>{r.firstName.slice(0, 1)}{r.lastName.slice(0, 1)}</span>}
+                    <span>{r.firstName} {r.lastName}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <div id="ecran">{group(T.screen, T.screenNote, list.filter((m) => m.kind !== 'sponsor'))}</div>
+
+      <h2 id="ajouter">{T.add}</h2>
       <form action={addMedia} className="card form">
         <label className="f">
           {T.kind}

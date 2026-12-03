@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, isCachedResponse } from '@/client/clock';
+import { shrinkImage } from '@/client/image';
+import { proofs } from '@/client/proofs';
 import { createQueue, type Queue, type SendResult } from '@/client/queue';
 import { useNow } from '@/client/usePoll';
 import { fr } from '@/core/fr';
 import { checkReading } from '@/core/guards';
 import { formatDuration, formatKm, parseKm } from '@/core/km';
 import { computeRace, type EffectiveAction, type TeamRace } from '@/core/race';
+import { currentRound, roundAt, ROUND_EARLY_MS } from '@/core/rounds';
 import { formatClock, withClockTime } from '@/core/time';
 import type { Action, ActionPayload, Id, NewAction, RaceData, Runner, Team } from '@/core/types';
 import { Avatar, inkOn } from '../Avatar';
@@ -20,6 +23,33 @@ const DEVICE_KEY = 'e8_device';
 const POLL_MS = 2000;
 const UNDO_MS = 30_000;
 const NEXT_KEY = 'e8_next';
+/** Le rappel d'un tour ou d'une relance sonne à nouveau toutes les 45 secondes tant que rien n'est saisi. */
+const RING_EVERY_MS = 45_000;
+
+/** Ce que renvoie /api/referee : la course, limitée au tapis de l'arbitre, et qui il est (`null` pour l'organisateur). */
+type RefData = RaceData & { me: { id: Id; name: string; teamId: Id } | null };
+
+/** Bip et vibration. Le son ne part que si l'arbitre a déjà touché l'écran, ce qui est toujours le cas en course. */
+function ring(): void {
+  try {
+    navigator.vibrate?.([200, 100, 200, 100, 400]);
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    for (const [i, f] of [880, 1175, 880].entries()) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.value = 0.25;
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.22);
+      o.stop(ctx.currentTime + i * 0.22 + 0.18);
+    }
+    setTimeout(() => void ctx.close(), 1500);
+  } catch {
+    // Pas de son sur cet appareil : le bandeau reste affiché.
+  }
+}
 
 type Purpose = 'switch' | 'first' | 'update' | 'final' | 'reset';
 type Sheet =
@@ -51,12 +81,13 @@ function readJson<V>(key: string): V | null {
 
 /** Charge la course, garde une copie sur la tablette et envoie les saisies dès que possible. */
 function useRefereeData() {
-  const [data, setData] = useState<RaceData | null>(null);
+  const [data, setData] = useState<RefData | null>(null);
   const [pending, setPending] = useState<NewAction[]>([]);
   const [sent, setSent] = useState<NewAction[]>([]);
   const [link, setLink] = useState<'online' | 'offline' | 'auth' | 'rejected' | 'locked'>('online');
   const [badId, setBadId] = useState<Id | null>(null);
   const [wiped, setWiped] = useState(0);
+  const [proofsLeft, setProofsLeft] = useState(0);
   const queue = useRef<Queue | null>(null);
   const device = useRef('tablette');
   const version = useRef<number | null>(null);
@@ -71,7 +102,7 @@ function useRefereeData() {
       localStorage.setItem(DEVICE_KEY, d);
     }
     device.current = d;
-    const cached = readJson<RaceData>(DATA_KEY);
+    const cached = readJson<RefData>(DATA_KEY);
     if (cached) {
       setData(cached);
       epoch.current = cached.settings.epoch ?? 0;
@@ -108,7 +139,7 @@ function useRefereeData() {
         return false;
       }
       if (!res.ok) throw new Error(String(res.status));
-      const body = (await res.json()) as RaceData & { serverNow: number };
+      const body = (await res.json()) as RefData & { serverNow: number };
       clock.sync(body.serverNow, sentAt, Date.now());
       if (!alive) return false;
       // La course a été vidée depuis la dernière fois : ce que la tablette gardait appartient à l'ancienne.
@@ -143,6 +174,16 @@ function useRefereeData() {
           state = res.state;
           setBadId(res.state === 'rejected' ? (res.badId ?? null) : null);
           if (state === 'ok' || state === 'epoch') version.current = null;
+        }
+        // Les photos partent après les relevés, sans jamais les retarder ni les bloquer.
+        if (state === 'ok') {
+          void proofs
+            .flush(async (p) => {
+              const res = await fetch('/api/referee/proof', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+              return res.ok || res.status === 400 || res.status === 403 || res.status === 413 ? 'ok' : 'later';
+            })
+            .then((n) => alive && setProofsLeft(n))
+            .catch(() => {});
         }
         if (state === 'offline') {
           setLink('offline');
@@ -191,15 +232,41 @@ function useRefereeData() {
     wake.current();
   }, [badId]);
 
-  return { data, pending, sent, link, badId, wiped, clearWiped: () => setWiped(0), act, dropRefused };
+  const addProof = useCallback(async (actionId: Id, file: File) => {
+    const dataUrl = await shrinkImage(file, 'proof');
+    await proofs.add({ actionId, takenAt: clock.now(), dataUrl });
+    setProofsLeft((n) => n + 1);
+    wake.current();
+  }, []);
+
+  return { data, pending, sent, link, badId, wiped, clearWiped: () => setWiped(0), act, dropRefused, addProof, proofsLeft };
 }
 
 export function Referee({ logout }: { logout: () => Promise<void> }) {
-  const { data, pending, sent, link, badId, wiped, clearWiped, act, dropRefused } = useRefereeData();
+  const { data, pending, sent, link, badId, wiped, clearWiped, act, dropRefused, addProof, proofsLeft } = useRefereeData();
   const now = useNow(1000);
   const [selected, setSelected] = useState<Id | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [undo, setUndo] = useState<{ id: Id; until: number } | null>(null);
+  // Relevé qui attend sa photo justificative, et relevés déjà photographiés depuis ce téléphone.
+  const [proofFor, setProofFor] = useState<Id | null>(null);
+  const [proofState, setProofState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const rung = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+
+  // L'écran reste allumé tant que la page est visible : un téléphone en veille ne sonne pas.
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    const ask = () => {
+      if (document.visibilityState === 'visible') nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      document.removeEventListener('visibilitychange', ask);
+      void lock?.release().catch(() => {});
+    };
+  }, []);
   // Prochain coureur annoncé par chaque équipe : préparé à l'avance, il ne reste qu'à saisir le chiffre au relais.
   const [next, setNext] = useState<Record<Id, Id>>({});
   useEffect(() => setNext(readJson<Record<Id, Id>>(NEXT_KEY) ?? {}), []);
@@ -223,11 +290,41 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     // Saisies de la tablette que la course rechargée ne contient pas encore : envoyées, puis en attente.
     const local = [...sent, ...pending]
       .filter((a) => !known.has(a.id))
-      .map((a, i) => ({ ...a, seq: 1e12 + i, receivedAt: a.at, actor: 'referee' }) as Action);
+      .map((a, i) => ({ ...a, seq: 1e12 + i, receivedAt: a.at, actor: 'referee', refereeId: data.me?.id ?? null }) as Action);
     return computeRace(data.settings, data.teams, [...data.actions, ...local], now);
   }, [data, pending, sent, now]);
 
+  // Ce qui réclame une saisie : le tour de contrôle en cours, ou une relance de l'organisateur.
+  const calls = useMemo(() => {
+    if (!data || !race || race.startedAt === null || race.locked) return [];
+    const s = data.settings;
+    const k = currentRound(s, now);
+    const out: { teamId: Id; kind: 'round' | 'nudge'; at: number; text: string }[] = [];
+    for (const t of data.teams) {
+      if (t.archived) continue;
+      const last = race.teams[t.id]?.lastReadingAt ?? 0;
+      if (race.teams[t.id]?.lastDam == null) continue;
+      const nudge = data.nudges.filter((n) => n.teamId === t.id && n.at > last).sort((a, b) => b.at - a.at)[0];
+      if (nudge) out.push({ teamId: t.id, kind: 'nudge', at: nudge.at, text: nudge.text });
+      else if (k !== null && k >= 1 && now < s.endAt && last < roundAt(s, k) - ROUND_EARLY_MS) out.push({ teamId: t.id, kind: 'round', at: roundAt(s, k), text: '' });
+    }
+    return out;
+  }, [data, race, now]);
+
+  useEffect(() => {
+    // Seul un arbitre de tapis est sonné : l'organisateur, lui, voit les six tapis dans son tableau.
+    if (!data?.me || calls.length === 0) return;
+    const key = calls.map((c) => `${c.teamId}:${c.kind}:${c.at}`).join('|');
+    if (rung.current.key === key && Date.now() - rung.current.at < RING_EVERY_MS) return;
+    rung.current = { key, at: Date.now() };
+    ring();
+  }, [calls, data?.me, now]);
+
   if (!data || !race) return <main className="ref ref-empty">{T.loading}</main>;
+
+  const me = data.me;
+  const isAdmin = me === null;
+  const refName = (id?: Id | null) => (id ? (data.referees.find((r) => r.id === id)?.name ?? null) : null);
 
   const pendingIds = new Set(pending.map((a) => a.id));
   const team = teams.find((t) => t.id === selected) ?? teams[0] ?? null;
@@ -251,7 +348,23 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     const id = act(p);
     if (p.kind === 'reading' && next[p.teamId] === p.runnerId) plan(p.teamId, null);
     setUndo({ id, until: Date.now() + UNDO_MS });
+    if (p.kind === 'reading' && data.settings.proof !== 'off') {
+      setProofFor(id);
+      setProofState('idle');
+    }
     setSheet(null);
+  };
+
+  const takeProof = async (file: File | undefined) => {
+    if (!file || !proofFor) return;
+    setProofState('busy');
+    try {
+      await addProof(proofFor, file);
+      setProofState('done');
+      setTimeout(() => setProofFor((cur) => (cur === proofFor ? null : cur)), 2500);
+    } catch {
+      setProofState('failed');
+    }
   };
 
   const submitDam = (s: Extract<Sheet, { step: 'keypad' }>, dam: number) => {
@@ -277,9 +390,10 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
           <span>{statusLabel ?? clockLabel}</span>
           <strong className="num">{formatDuration(Math.max(0, clockValue))}</strong>
         </div>
+        {me && <div className="ref-me"><span>{T.refereeLabel}</span><strong>{me.name}</strong></div>}
         <div className="ref-top-actions">
           {data.settings.rehearsal && <span className="chip chip-warn">{fr.common.rehearsal}</span>}
-          {!locked && race.status === 'before' && (
+          {isAdmin && !locked && race.status === 'before' && (
             <button
               className="btn btn-accent" disabled={noBaseline.length > 0 || teams.length === 0}
               onClick={() => ask(T.startAsk, T.startText, T.start, () => act({ kind: 'start' }))}
@@ -287,15 +401,15 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               {T.start}
             </button>
           )}
-          {!locked && race.status === 'running' && (
+          {isAdmin && !locked && race.status === 'running' && (
             <button className="btn btn-ghost" onClick={() => ask(T.pauseAllAsk, T.pauseAllText, T.pauseAll, () => act({ kind: 'pause' }), true)}>
               {T.pauseAll}
             </button>
           )}
-          {!locked && race.globalPaused && (
+          {isAdmin && !locked && race.globalPaused && (
             <button className="btn btn-accent" onClick={() => act({ kind: 'resume' })}>{T.resumeAll}</button>
           )}
-          {locked && (
+          {isAdmin && locked && (
             <button className="btn btn-ghost" onClick={() => ask(T.unlockAsk, T.unlockText, T.unlock, () => act({ kind: 'unlock' }))}>
               {T.unlock}
             </button>
@@ -304,6 +418,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             <i aria-hidden />
             {pending.length > 0 ? T.pending(pending.length) : link === 'online' ? T.online : ''}
           </span>
+          {proofsLeft > 0 && <span className="chip">{T.proofsLeft(proofsLeft)}</span>}
           <form action={logout}><button className="btn-link">{fr.common.logout}</button></form>
         </div>
       </header>
@@ -324,12 +439,27 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
         </p>
       )}
       {race.status === 'before' && !locked && noBaseline.length > 0 && teams.length > 0 && (
-        <p className="ref-banner" data-tone="info">{T.startMissing} {noBaseline.map((t) => t.name).join(', ')}</p>
+        <p className="ref-banner" data-tone="info">{isAdmin ? `${T.startMissing} ${noBaseline.map((t) => t.name).join(', ')}` : T.startMissingMine}</p>
       )}
+      {me && race.status === 'before' && !locked && noBaseline.length === 0 && <p className="ref-banner" data-tone="info">{T.waitStart}</p>}
+      {me && locked && <p className="ref-banner" data-tone="info">{T.lockedMine}</p>}
+      {me && calls.map((c) => (
+        <div key={`${c.kind}${c.at}`} className="ref-call" role="alert">
+          <div>
+            <strong>{c.kind === 'round' ? T.roundCall(formatClock(c.at).slice(0, 5)) : T.nudgeCall}</strong>
+            <span>{c.kind === 'nudge' && c.text ? c.text : T.roundText}</span>
+          </div>
+          {race.teams[c.teamId]?.currentRunnerId && (
+            <button className="btn btn-accent btn-big" onClick={() => setSheet({ step: 'keypad', teamId: c.teamId, runnerId: race.teams[c.teamId].currentRunnerId as Id, purpose: 'update' })}>
+              {T.roundButton}
+            </button>
+          )}
+        </div>
+      ))}
       {afterEnd && !locked && (
         <p className="ref-banner" data-tone="info">
           {T.finalIntro}{' '}
-          <button
+          {isAdmin && <button
             className="btn btn-accent btn-small"
             onClick={() => {
               const missing = teams.filter((t) => !finalDone(t)).map((t) => t.name);
@@ -337,15 +467,15 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             }}
           >
             {T.lock}
-          </button>
+          </button>}
         </p>
       )}
 
       {teams.length === 0 ? (
         <p className="ref-empty">{T.noTeams}</p>
       ) : (
-        <div className="ref-body">
-          <nav className="ref-tabs" aria-label={fr.common.team}>
+        <div className="ref-body" data-single={!isAdmin}>
+          {isAdmin && <nav className="ref-tabs" aria-label={fr.common.team}>
             {teams.map((t) => {
               const R = race.teams[t.id];
               const cur = runner(R.currentRunnerId);
@@ -357,11 +487,11 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                     {R.paused ? T.teamPaused : cur ? `${cur.firstName} · ${formatDuration(stintMs(R, race.startedAt, now, data.settings.endAt))}` : T.nobody}
                   </span>
                   {afterEnd && !locked && <span className="ref-tab-flag" data-done={finalDone(t)}>{finalDone(t) ? '✓' : '!'}</span>}
-                  {!afterEnd && R.anomalies.length > 0 && <span className="ref-tab-flag" data-done="false">!</span>}
+                  {!afterEnd && (R.anomalies.length > 0 || calls.some((c) => c.teamId === t.id)) && <span className="ref-tab-flag" data-done="false">!</span>}
                 </button>
               );
             })}
-          </nav>
+          </nav>}
 
           {team && (
             <TeamPanel
@@ -378,6 +508,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               planned={next[team.id] !== race.teams[team.id].currentRunnerId ? runnersOf(team.id).find((r) => r.id === next[team.id]) : undefined}
               onPlan={() => setSheet({ step: 'plan', teamId: team.id })}
               onSwitchPlanned={(runnerId) => setSheet({ step: 'keypad', teamId: team.id, runnerId, purpose: 'switch' })}
+              lastBy={refName(lastReading(team.id)?.refereeId)}
             />
           )}
         </div>
@@ -388,6 +519,17 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
           <span>{T.saved}</span>
           <button className="btn btn-ghost btn-small" onClick={() => { act({ kind: 'void', target: undo.id }); setUndo(null); }}>{T.undo}</button>
         </div>
+      )}
+
+      {proofFor && !sheet && (
+        <label className="ref-proof" data-state={proofState}>
+          <input type="file" accept="image/*" capture="environment" hidden disabled={proofState === 'busy'} onChange={(e) => void takeProof(e.target.files?.[0])} />
+          <span aria-hidden>📷</span>
+          <strong>{proofState === 'done' ? T.proofDone : proofState === 'busy' ? T.proofBusy : proofState === 'failed' ? T.proofFailed : data.settings.proof === 'required' ? T.proofRequired : T.proofAsk}</strong>
+          {data.settings.proof !== 'required' && proofState !== 'busy' && (
+            <button className="btn-link" onClick={(e) => { e.preventDefault(); setProofFor(null); }}>{T.proofSkip}</button>
+          )}
+        </label>
       )}
 
       {sheet && (
@@ -600,7 +742,7 @@ function SheetHead({ title, sub, onClose }: { title: string; sub?: string; onClo
 function TeamPanel(p: {
   team: Team; R: TeamRace; current?: Runner; stint: number; hasRunners: boolean; locked: boolean; afterEnd: boolean; finalDone: boolean;
   onSwitch: () => void; onUpdate: (purpose: 'update' | 'final') => void; onPause: () => void; onHistory: () => void;
-  planned?: Runner; onPlan: () => void; onSwitchPlanned: (runnerId: Id) => void;
+  planned?: Runner; onPlan: () => void; onSwitchPlanned: (runnerId: Id) => void; lastBy: string | null;
 }) {
   const { team, R, current } = p;
   const first = R.lastDam === null;
@@ -631,7 +773,7 @@ function TeamPanel(p: {
           <dl>
             <dt>{T.lastReading}</dt>
             <dd className="num">{formatKm(R.lastDam)} {fr.common.km}</dd>
-            {R.lastReadingAt && <dd className="num panel-at">{formatClock(R.lastReadingAt)}</dd>}
+            {R.lastReadingAt && <dd className="num panel-at">{p.lastBy ? T.enteredBy(p.lastBy, formatClock(R.lastReadingAt).slice(0, 5)) : formatClock(R.lastReadingAt)}</dd>}
           </dl>
         )}
       </div>

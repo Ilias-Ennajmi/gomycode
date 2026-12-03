@@ -1,4 +1,5 @@
 import { fr } from '@/core/fr';
+import { Flash, type FlashParams } from '../../Flash';
 import { computeRace } from '@/core/race';
 import { getStore } from '@/core/store';
 import { backToLive, clearBanner, forceMedia, forceWidget, sendBanner, startPodium, stopPodium } from '../regie/actions';
@@ -9,7 +10,8 @@ const W = fr.screen.w;
 const Back = () => <input type="hidden" name="back" value="remote" />;
 
 /** La régie de l'écran, pensée pour un téléphone tenu d'une main : de gros boutons, rien à saisir sauf une annonce. */
-export default async function Telecommande() {
+export default async function Telecommande({ searchParams }: { searchParams: FlashParams }) {
+  const flash = await searchParams;
   const data = await getStore().load();
   const s = data.settings.screen;
   const now = Date.now();
@@ -23,6 +25,7 @@ export default async function Telecommande() {
   return (
     <div className="remote">
       <h1>{R.remote}</h1>
+      <Flash {...flash} />
       <p className="muted">{R.remoteIntro}</p>
       <p className="remote-now">{R.showing} <strong>{s.podiumAt ? R.podium : showing}</strong></p>
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { postActions, publicState, refereeView, runAutoPublish } from '@/core/api';
+import { postActions, postProof, publicState, refereeView, runAutoPublish } from '@/core/api';
 import type { PublicSnapshot } from '@/core/snapshot';
 import { MemoryStore } from '@/core/store-memory';
 import type { Actor } from '@/core/session';
@@ -280,5 +280,38 @@ describe('ce que voit le public', () => {
     const s = await snap(T0 + 21 * 60_000);
     expect(s.teams.find((t) => t.id === 'A')?.totalDam).toBe(300);
     expect((await store.load()).actions.filter((a) => a.kind === 'publish')).toHaveLength(1);
+  });
+});
+
+describe('photo justificative', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const proof = (over: Record<string, unknown> = {}) => ({ actionId: 'action-0001', dataUrl: PNG, takenAt: NOW, ...over });
+  beforeEach(async () => {
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
+  });
+
+  it('sans session : 401', async () => {
+    expect((await postProof(store, null, proof())).status).toBe(401);
+  });
+  it("l'arbitre du tapis joint sa photo, avec son nom et l'heure de la prise", async () => {
+    expect((await postProof(store, REF, proof())).status).toBe(200);
+    expect((await store.load()).proofs).toMatchObject([{ actionId: 'action-0001', refereeId: 'ref-A', takenAt: NOW }]);
+    expect(await store.getProof('action-0001')).not.toBeNull();
+  });
+  it('renvoyée deux fois, la photo est gardée une fois', async () => {
+    await postProof(store, REF, proof());
+    expect((await postProof(store, REF, proof({ takenAt: NOW + 5 }))).status).toBe(200);
+    expect((await store.load()).proofs).toMatchObject([{ takenAt: NOW }]);
+  });
+  it("un arbitre d'un autre tapis est refusé", async () => {
+    const other: Actor = { role: 'referee', referee: referee({ id: 'ref-B', teamId: 'B' }) };
+    expect((await postProof(store, other, proof())).status).toBe(403);
+  });
+  it("le relevé pas encore arrivé : 409, le téléphone réessaiera", async () => {
+    expect((await postProof(store, REF, proof({ actionId: 'action-9999' }))).status).toBe(409);
+  });
+  it('refuse ce qui n\'est pas une image, ou une image trop lourde', async () => {
+    expect((await postProof(store, REF, proof({ dataUrl: 'data:text/html;base64,PGI+' }))).status).toBe(400);
+    expect((await postProof(store, REF, proof({ dataUrl: PNG + 'A'.repeat(600_000) }))).status).toBe(413);
   });
 });

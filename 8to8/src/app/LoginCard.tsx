@@ -1,8 +1,8 @@
 import { fr } from '@/core/fr';
 import './login.css';
 
-export function LoginCard({ title, label, pin, action, err }: {
-  title: string; label: string; pin?: boolean; action: (f: FormData) => Promise<void>; err?: string;
+export function LoginCard({ title, label, pin, action, err, value }: {
+  title: string; label: string; pin?: boolean; action: (f: FormData) => Promise<void>; err?: string; value?: string;
 }) {
   const message = err === 'rate' ? fr.login.rate : err === 'bad' ? fr.login.bad : null;
   return (
@@ -17,7 +17,7 @@ export function LoginCard({ title, label, pin, action, err }: {
         <label>
           {label}
           <input
-            name="secret" type="password" required autoFocus
+            name="secret" type={pin ? 'text' : 'password'} required autoFocus defaultValue={value}
             inputMode={pin ? 'numeric' : undefined} pattern={pin ? '[0-9]*' : undefined}
             autoComplete={pin ? 'one-time-code' : 'current-password'}
           />
