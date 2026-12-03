@@ -1,4 +1,4 @@
-import { pendingActions, publishCuts } from './publish';
+import { pendingActions } from './publish';
 import type { AnomalyKind, Race } from './race';
 import type { Action, Id, NewAction, RaceData, Settings } from './types';
 
@@ -80,7 +80,7 @@ export function roundRows(data: RaceData, full: Race, published: Race, k: number
  * passé, on publie ce tapis, sauf s'il a un chiffre douteux en attente. `null` : rien à faire.
  * Le même état du journal redonne le même identifiant : deux serveurs ne publient pas deux fois.
  */
-export function autoPublish(data: RaceData, full: Race, now: number): NewAction | null {
+export function autoPublish(data: RaceData, full: Race, now: number): (NewAction & { kind: 'publish' }) | null {
   const s = data.settings;
   if (s.autoPublishMin <= 0 || full.startedAt === null || full.locked || now >= s.endAt) return null;
   const k = currentRound(s, now);
@@ -101,4 +101,3 @@ export function autoPublish(data: RaceData, full: Race, now: number): NewAction 
   return { id: `auto-${s.epoch ?? 0}-${k}-${maxSeq}`, at: now, device: 'auto', kind: 'publish', upTo };
 }
 
-export { publishCuts };

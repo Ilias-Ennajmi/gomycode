@@ -1,8 +1,9 @@
 import { computeRace } from './race';
+import { autoPublish } from './rounds';
+import type { Actor } from './session';
 import { buildSnapshot, type PublicSnapshot } from './snapshot';
 import type { Store } from './store';
-import type { Role } from './token';
-import type { Id, NewAction, RaceData } from './types';
+import type { Action, Id, NewAction, RaceData, Referee } from './types';
 
 export type ApiResult = { status: number; body: unknown };
 
@@ -73,14 +74,45 @@ function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAc
       }
       return a.dam === undefined && a.runnerId === undefined && a.newAt === undefined ? null : a;
     }
+    case 'publish': {
+      if (!isObj(raw.upTo)) return null;
+      const upTo: Record<Id, number> = {};
+      for (const [teamId, seq] of Object.entries(raw.upTo)) {
+        if (!team(teamId) || !isInt(seq, 0, Number.MAX_SAFE_INTEGER)) return null;
+        upTo[teamId] = seq;
+      }
+      return Object.keys(upTo).length === 0 ? null : { ...base, kind: 'publish', upTo };
+    }
     default:
       return null;
   }
 }
 
-/** Reçoit un lot d'actions de l'arbitre. Tout le lot est accepté, ou rien. */
-export async function postActions(store: Store, role: Role | null, body: unknown, now: number): Promise<ApiResult> {
-  if (role === null) return { status: 401, body: { error: 'auth' } };
+type Target = Pick<Action, 'kind'> & { teamId?: Id };
+
+/**
+ * Ce qu'un arbitre a le droit d'envoyer : les relevés et pauses de son tapis, et la correction ou
+ * l'annulation de ceux-ci (les siens ou ceux de son binôme). Jamais un autre tapis, jamais la course entière.
+ * Renvoie l'action marquée, ou `null` si elle est hors de son périmètre.
+ */
+function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>): NewAction | null {
+  if (!ref.active && !(ref.deactivatedAt && a.at <= ref.deactivatedAt)) return null;
+  let teamId: Id | undefined;
+  if (a.kind === 'reading' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
+  else if (a.kind === 'void' || a.kind === 'edit') {
+    const t = targets.get(a.target);
+    if (t && (t.kind === 'reading' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
+  }
+  if (teamId === undefined) return null;
+  if (teamId === ref.teamId) return { ...a, refereeId: ref.id };
+  // Saisie faite pour son ancien tapis, avant d'en changer : reçue, mais signalée à l'organisateur.
+  if (teamId === ref.prevTeamId && ref.movedAt && a.at <= ref.movedAt) return { ...a, refereeId: ref.id, flag: 'reassigned' };
+  return null;
+}
+
+/** Reçoit un lot d'actions. Tout le lot est accepté, ou rien : l'action fautive est nommée pour être écartée. */
+export async function postActions(store: Store, actor: Actor | null, body: unknown, now: number): Promise<ApiResult> {
+  if (actor === null) return { status: 401, body: { error: 'auth' } };
   if (!isObj(body) || !Array.isArray(body.actions) || body.actions.length === 0 || body.actions.length > MAX_BATCH) {
     return { status: 400, body: { error: 'bad_request' } };
   }
@@ -89,23 +121,74 @@ export async function postActions(store: Store, role: Role | null, body: unknown
   const epoch = data.settings.epoch ?? 0;
   if ((typeof body.epoch === 'number' ? body.epoch : 0) !== epoch) return { status: 409, body: { error: 'epoch', epoch } };
   const known = new Set(data.actions.map((a) => a.id));
+  const targets = new Map<Id, Target>(data.actions.map((a) => [a.id, a as Target]));
   const cleaned: NewAction[] = [];
   for (const raw of body.actions) {
-    const a = clean(raw, data, known, now);
-    if (!a) return { status: 400, body: { error: 'bad_action', id: isObj(raw) ? raw.id : null } };
+    const bad = (reason: 'bad' | 'scope') => ({ status: 400, body: { error: 'bad_action', reason, id: isObj(raw) ? raw.id : null } });
+    const c = clean(raw, data, known, now);
+    if (!c) return bad('bad');
+    const a = actor.role === 'admin' ? { ...c, refereeId: null } : scoped(c, actor.referee, targets);
+    if (!a) return bad('scope');
     known.add(a.id);
+    if (!targets.has(a.id)) targets.set(a.id, a as Target);
     cleaned.push(a);
   }
   const fresh = cleaned.filter((a) => !data.actions.some((x) => x.id === a.id));
   // Le verrou est suivi au fil du lot : « déverrouiller puis corriger » passe, « corriger puis déverrouiller » non.
+  // Publier reste permis course verrouillée : le dernier tour se publie après les relevés finaux.
   let locked = computeRace(data.settings, data.teams, data.actions, now).locked;
   for (const a of fresh) {
     if (a.kind === 'unlock') locked = false;
-    else if (locked) return { status: 403, body: { error: 'locked' } };
+    else if (locked && a.kind !== 'publish') return { status: 403, body: { error: 'locked' } };
     else if (a.kind === 'lock') locked = true;
   }
-  const res = await store.append(cleaned, role);
+  const res = await store.append(cleaned, actor.role);
   return { status: 200, body: res };
+}
+
+/**
+ * Ce que reçoit la page d'arbitrage. Jamais l'empreinte des codes. Un arbitre ne reçoit que son tapis :
+ * son équipe, ses coureurs, les actions qui la concernent et celles de la course entière.
+ */
+export function refereeView(data: RaceData, actor: Actor) {
+  const referees = data.referees.map((r) => ({ ...r, codeHash: '' }));
+  if (actor.role === 'admin') return { ...data, referees, me: null };
+  const me = actor.referee;
+  const byId = new Map(data.actions.map((a) => [a.id, a]));
+  const mine = (a: Action): boolean => {
+    if (a.kind === 'publish') return false;
+    if (a.kind === 'edit' || a.kind === 'void') {
+      const t = byId.get(a.target);
+      return !!t && t.kind !== 'edit' && t.kind !== 'void' && mine(t);
+    }
+    if (a.kind === 'reading' || a.kind === 'adjust') return a.teamId === me.teamId;
+    if (a.kind === 'pause' || a.kind === 'resume') return a.teamId === undefined || a.teamId === me.teamId;
+    return true;
+  };
+  return {
+    ...data,
+    teams: data.teams.filter((t) => t.id === me.teamId),
+    runners: data.runners.filter((r) => r.teamId === me.teamId),
+    actions: data.actions.filter(mine),
+    media: [],
+    proofs: data.proofs.filter((p) => byId.get(p.actionId) && mine(byId.get(p.actionId) as Action)),
+    nudges: data.nudges.filter((n) => n.teamId === me.teamId),
+    referees: referees.filter((r) => r.teamId === me.teamId),
+    me: { id: me.id, name: me.name, teamId: me.teamId },
+  };
+}
+
+let lastAuto = 0;
+/** La publication automatique n'est évaluée qu'une fois toutes les dix secondes par serveur. */
+const AUTO_EVERY_MS = 10_000;
+
+/** Le filet de sécurité de la publication : pas de tâche planifiée, il tourne à l'occasion d'une requête. */
+export async function runAutoPublish(store: Store, now: number, force = false): Promise<void> {
+  if (!force && Math.abs(now - lastAuto) < AUTO_EVERY_MS) return;
+  lastAuto = now;
+  const data = await store.load();
+  const a = autoPublish(data, computeRace(data.settings, data.teams, data.actions, now), now);
+  if (a) await store.append([a], 'admin');
 }
 
 let cache: { v: number; at: number; snap: PublicSnapshot } | null = null;
@@ -114,6 +197,7 @@ const CACHE_MS = 1000;
 
 /** État pour l'écran et les téléphones. Si le client a déjà cette version : la version seule. */
 export async function publicState(store: Store, clientV: number | null, now: number): Promise<PublicSnapshot | { v: number; serverNow: number }> {
+  await runAutoPublish(store, now);
   const v = await store.version();
   if (clientV === v) return { v, serverNow: now };
   if (cache && cache.v === v && Math.abs(now - cache.at) < CACHE_MS) return { ...cache.snap, serverNow: now };

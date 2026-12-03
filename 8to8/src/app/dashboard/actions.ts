@@ -16,7 +16,7 @@ export async function addAdjustment(form: FormData) {
   const dam = abs === null ? 0 : raw.startsWith('-') ? -abs : abs;
   const store = getStore();
   const res = await postActions(
-    store, 'admin',
+    store, { role: 'admin' },
     { epoch: (await store.load()).settings.epoch ?? 0, actions: [{ id: randomUUID(), at: Date.now(), device: 'back-office', kind: 'adjust', teamId: String(form.get('teamId') ?? ''), dam, reason: String(form.get('reason') ?? '') }] },
     Date.now(),
   );

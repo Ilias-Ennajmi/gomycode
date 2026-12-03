@@ -2,7 +2,9 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { SESSION_TTL_S as TTL_S, signToken, verifyToken, type Role } from './token';
+import { getStore } from './store';
+import { SESSION_TTL_S as TTL_S, readToken, signToken, verifyToken, type Role } from './token';
+import type { Referee } from './types';
 
 const COOKIE: Record<Role, string> = { admin: 'e8_admin', referee: 'e8_ref' };
 const LOGIN: Record<Role, string> = { admin: '/admin/login', referee: '/arbitre/login' };
@@ -16,9 +18,17 @@ function secret(): string {
 
 const secure = process.env.NODE_ENV === 'production';
 
-export async function openSession(role: Role): Promise<void> {
+/** Qui agit : l'organisateur, ou un arbitre avec son tapis tel qu'il est en base à l'instant. */
+export type Actor = { role: 'admin' } | { role: 'referee'; referee: Referee };
+
+/** Empreinte d'un code d'arbitre. Le code lui-même n'est jamais stocké. */
+export function hashCode(code: string): string {
+  return createHash('sha256').update(`${code}|${secret()}`).digest('hex');
+}
+
+export async function openSession(role: Role, sub = ''): Promise<void> {
   const exp = Math.floor(Date.now() / 1000) + TTL_S[role];
-  (await cookies()).set(COOKIE[role], signToken(role, exp, secret()), {
+  (await cookies()).set(COOKIE[role], signToken(role, exp, secret(), sub), {
     httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: TTL_S[role],
   });
 }
@@ -27,13 +37,26 @@ export async function closeSession(role: Role): Promise<void> {
   (await cookies()).delete({ name: COOKIE[role], path: '/' });
 }
 
-/** Rôle le plus élevé de la session, ou `null`. L'administrateur peut tout ce que peut l'arbitre. */
-export async function currentRole(): Promise<Role | null> {
+/**
+ * L'acteur de la session, ou `null`. L'arbitre est relu en base à chaque fois : désactivé, ou son code
+ * régénéré depuis, sa session ne vaut plus rien. `allowInactive` : pour laisser un arbitre désactivé
+ * rendre les saisies qu'il avait faites avant.
+ */
+export async function currentActor(opts: { allowInactive?: boolean } = {}): Promise<Actor | null> {
   const jar = await cookies();
   const now = Date.now() / 1000;
-  if (verifyToken(jar.get(COOKIE.admin)?.value, 'admin', secret(), now)) return 'admin';
-  if (verifyToken(jar.get(COOKIE.referee)?.value, 'referee', secret(), now)) return 'referee';
-  return null;
+  if (verifyToken(jar.get(COOKIE.admin)?.value, 'admin', secret(), now)) return { role: 'admin' };
+  const t = readToken(jar.get(COOKIE.referee)?.value, 'referee', secret(), now);
+  if (!t) return null;
+  const [id, gen] = t.sub.split(':');
+  const referee = (await getStore().load()).referees.find((r) => r.id === id);
+  if (!referee || String(referee.gen) !== gen) return null;
+  if (!referee.active && !(opts.allowInactive && referee.deactivatedAt)) return null;
+  return { role: 'referee', referee };
+}
+
+export async function currentRole(): Promise<Role | null> {
+  return (await currentActor())?.role ?? null;
 }
 
 export async function hasRole(role: Role): Promise<boolean> {

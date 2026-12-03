@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { postActions, publicState } from '@/core/api';
+import { postActions, publicState, refereeView, runAutoPublish } from '@/core/api';
+import type { PublicSnapshot } from '@/core/snapshot';
 import { MemoryStore } from '@/core/store-memory';
+import type { Actor } from '@/core/session';
+import type { Referee } from '@/core/types';
 import { T0, runner, team } from './helpers';
 
 const NOW = T0 + 60_000;
+const referee = (over: Partial<Referee> = {}): Referee => ({ id: 'ref-A', name: 'Sara', teamId: 'A', codeHash: 'h', active: true, sort: 0, gen: 1, ...over });
+const ADMIN: Actor = { role: 'admin' };
+const REF: Actor = { role: 'referee', referee: referee() };
 const read = (id: string, over: Record<string, unknown> = {}) => ({ id, at: T0, device: 'tablette-1', kind: 'reading', teamId: 'A', runnerId: 'r1', dam: 100, ...over });
 
 let store: MemoryStore;
@@ -25,20 +31,20 @@ describe('envoi des actions', () => {
   });
 
   it('un relevé valable est stocké', async () => {
-    const r = await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
+    const r = await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ stored: ['action-0001'] });
     expect((await store.load()).actions[0]).toMatchObject({ kind: 'reading', dam: 100, actor: 'referee', device: 'tablette-1' });
   });
 
   it('équipe inconnue : 400 et rien de stocké, même les actions valables du lot', async () => {
-    const r = await postActions(store, 'referee', { actions: [read('action-0001'), read('action-0002', { teamId: 'Z' })] }, NOW);
+    const r = await postActions(store, REF, { actions: [read('action-0001'), read('action-0002', { teamId: 'Z' })] }, NOW);
     expect(r.status).toBe(400);
     expect(await count()).toBe(0);
   });
 
   it("coureur d'une autre équipe : 400", async () => {
-    expect((await postActions(store, 'referee', { actions: [read('action-0001', { runnerId: 'q1' })] }, NOW)).status).toBe(400);
+    expect((await postActions(store, REF, { actions: [read('action-0001', { runnerId: 'q1' })] }, NOW)).status).toBe(400);
   });
 
   it.each([
@@ -49,23 +55,23 @@ describe('envoi des actions', () => {
     ['identifiant trop court', { id: 'x' }],
     ['genre inconnu', { kind: 'explode' }],
   ])('%s : 400', async (_n, over) => {
-    expect((await postActions(store, 'referee', { actions: [read('action-0001', over)] }, NOW)).status).toBe(400);
+    expect((await postActions(store, REF, { actions: [read('action-0001', over)] }, NOW)).status).toBe(400);
     expect(await count()).toBe(0);
   });
 
   it('corps illisible : 400', async () => {
     for (const body of [null, {}, { actions: 'x' }, { actions: [null] }]) {
-      expect((await postActions(store, 'referee', body, NOW)).status).toBe(400);
+      expect((await postActions(store, REF, body, NOW)).status).toBe(400);
     }
   });
 
   it("une heure dans le futur est ramenée à maintenant", async () => {
-    await postActions(store, 'referee', { actions: [read('action-0001', { at: NOW + 3_600_000 })] }, NOW);
+    await postActions(store, REF, { actions: [read('action-0001', { at: NOW + 3_600_000 })] }, NOW);
     expect((await store.load()).actions[0].at).toBe(NOW + 5000);
   });
 
   it('les champs en trop ne sont pas stockés', async () => {
-    await postActions(store, 'referee', { actions: [read('action-0001', { actor: 'admin', seq: 999, evil: '<script>' })] }, NOW);
+    await postActions(store, REF, { actions: [read('action-0001', { actor: 'admin', seq: 999, evil: '<script>' })] }, NOW);
     const a = (await store.load()).actions[0] as unknown as Record<string, unknown>;
     expect(a.actor).toBe('referee');
     expect(a.seq).toBe(1);
@@ -73,26 +79,26 @@ describe('envoi des actions', () => {
   });
 
   it('course verrouillée : seul le déverrouillage passe', async () => {
-    await postActions(store, 'admin', { actions: [{ id: 'action-lock', at: T0, device: 'd', kind: 'lock' }] }, NOW);
-    const refused = await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
+    await postActions(store, ADMIN, { actions: [{ id: 'action-lock', at: T0, device: 'd', kind: 'lock' }] }, NOW);
+    const refused = await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
     expect(refused.status).toBe(403);
     expect(refused.body).toEqual({ error: 'locked' });
-    const unlock = await postActions(store, 'referee', { actions: [{ id: 'action-unlk', at: T0 + 1, device: 'd', kind: 'unlock' }] }, NOW);
+    const unlock = await postActions(store, ADMIN, { actions: [{ id: 'action-unlk', at: T0 + 1, device: 'd', kind: 'unlock' }] }, NOW);
     expect(unlock.status).toBe(200);
-    expect((await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, REF, { actions: [read('action-0001')] }, NOW)).status).toBe(200);
   });
 
   it("annuler une action du même lot est permis, une cible inconnue non", async () => {
-    const ok = await postActions(store, 'referee', { actions: [read('action-0001'), { id: 'action-void', at: T0 + 1, device: 'd', kind: 'void', target: 'action-0001' }] }, NOW);
+    const ok = await postActions(store, REF, { actions: [read('action-0001'), { id: 'action-void', at: T0 + 1, device: 'd', kind: 'void', target: 'action-0001' }] }, NOW);
     expect(ok.status).toBe(200);
-    const bad = await postActions(store, 'referee', { actions: [{ id: 'action-vd02', at: T0 + 2, device: 'd', kind: 'void', target: 'action-9999' }] }, NOW);
+    const bad = await postActions(store, REF, { actions: [{ id: 'action-vd02', at: T0 + 2, device: 'd', kind: 'void', target: 'action-9999' }] }, NOW);
     expect(bad.status).toBe(400);
   });
 
   it('un ajustement exige un motif', async () => {
     const adj = (reason: string) => ({ id: `action-adj${reason.length}`, at: T0, device: 'd', kind: 'adjust', teamId: 'A', dam: -200, reason });
-    expect((await postActions(store, 'admin', { actions: [adj('')] }, NOW)).status).toBe(400);
-    expect((await postActions(store, 'admin', { actions: [adj('pénalité')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, ADMIN, { actions: [adj('')] }, NOW)).status).toBe(400);
+    expect((await postActions(store, ADMIN, { actions: [adj('pénalité')] }, NOW)).status).toBe(200);
   });
 });
 
@@ -100,20 +106,20 @@ describe('verrou évalué au fil du lot', () => {
   const lock = { id: 'action-lock', at: T0, device: 'd', kind: 'lock' };
   const unlock = { id: 'action-unlk', at: T0 + 2, device: 'd', kind: 'unlock' };
   it('déverrouiller puis corriger dans le même lot est accepté', async () => {
-    await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
-    await postActions(store, 'admin', { actions: [lock] }, NOW);
-    const r = await postActions(store, 'referee', { actions: [unlock, { id: 'action-edit', at: T0 + 3, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }] }, NOW);
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
+    await postActions(store, ADMIN, { actions: [lock] }, NOW);
+    const r = await postActions(store, ADMIN, { actions: [unlock, { id: 'action-edit', at: T0 + 3, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }] }, NOW);
     expect(r.status).toBe(200);
   });
   it('corriger puis déverrouiller reste refusé', async () => {
-    await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
-    await postActions(store, 'admin', { actions: [lock] }, NOW);
-    const r = await postActions(store, 'referee', { actions: [{ id: 'action-edit', at: T0 + 3, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }, unlock] }, NOW);
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
+    await postActions(store, ADMIN, { actions: [lock] }, NOW);
+    const r = await postActions(store, ADMIN, { actions: [{ id: 'action-edit', at: T0 + 3, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }, unlock] }, NOW);
     expect(r.status).toBe(403);
     expect(await count()).toBe(2);
   });
   it('une saisie après un verrou du même lot est refusée', async () => {
-    const r = await postActions(store, 'referee', { actions: [lock, read('action-0002')] }, NOW);
+    const r = await postActions(store, ADMIN, { actions: [lock, read('action-0002')] }, NOW);
     expect(r.status).toBe(403);
     expect(await count()).toBe(0);
   });
@@ -122,20 +128,20 @@ describe('verrou évalué au fil du lot', () => {
 describe('course remise à zéro', () => {
   it("une tablette restée sur l'ancienne course est refusée", async () => {
     await store.saveSettings({ epoch: 7 });
-    const stale = await postActions(store, 'referee', { epoch: 6, actions: [read('action-0001')] }, NOW);
+    const stale = await postActions(store, REF, { epoch: 6, actions: [read('action-0001')] }, NOW);
     expect(stale.status).toBe(409);
     expect(stale.body).toEqual({ error: 'epoch', epoch: 7 });
-    expect((await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW)).status).toBe(409);
+    expect((await postActions(store, REF, { actions: [read('action-0001')] }, NOW)).status).toBe(409);
     expect(await count()).toBe(0);
-    expect((await postActions(store, 'referee', { epoch: 7, actions: [read('action-0001')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, REF, { epoch: 7, actions: [read('action-0001')] }, NOW)).status).toBe(200);
   });
   it('sans remise à zéro, la génération est 0 et peut être omise', async () => {
-    expect((await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW)).status).toBe(200);
-    expect((await postActions(store, 'referee', { epoch: 0, actions: [read('action-0002')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, REF, { actions: [read('action-0001')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, REF, { epoch: 0, actions: [read('action-0002')] }, NOW)).status).toBe(200);
   });
   it('une saisie refusée est nommée dans la réponse', async () => {
-    const r = await postActions(store, 'referee', { actions: [read('action-0001'), read('action-0002', { teamId: 'Z' })] }, NOW);
-    expect(r.body).toEqual({ error: 'bad_action', id: 'action-0002' });
+    const r = await postActions(store, REF, { actions: [read('action-0001'), read('action-0002', { teamId: 'Z' })] }, NOW);
+    expect(r.body).toEqual({ error: 'bad_action', reason: 'bad', id: 'action-0002' });
   });
 });
 
@@ -145,7 +151,134 @@ describe('état public', () => {
     expect(full).toHaveProperty('teams');
     const same = await publicState(store, full.v, NOW);
     expect(same).toEqual({ v: full.v, serverNow: NOW });
-    await postActions(store, 'referee', { actions: [read('action-0001')] }, NOW);
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
     expect(await publicState(store, full.v, NOW)).toHaveProperty('teams');
+  });
+});
+
+describe('un arbitre, un tapis', () => {
+  const start = { id: 'action-strt', at: T0, device: 'd', kind: 'start' };
+  const adj = { id: 'action-adj1', at: T0, device: 'd', kind: 'adjust', teamId: 'A', dam: -100, reason: 'pénalité' };
+  const refused = async (actor: Actor, action: Record<string, unknown>) => (await postActions(store, actor, { actions: [action] }, NOW)).body;
+
+  it('marque chaque saisie du nom de son auteur, sans croire ce que dit le téléphone', async () => {
+    await postActions(store, REF, { actions: [read('action-0001', { refereeId: 'quelquun-dautre', flag: 'reassigned' })] }, NOW);
+    await postActions(store, ADMIN, { actions: [read('action-0002', { refereeId: 'ref-A' })] }, NOW);
+    const [a, b] = (await store.load()).actions;
+    expect(a.refereeId).toBe('ref-A');
+    expect(a.flag).toBeUndefined();
+    expect(b.refereeId).toBeNull();
+  });
+
+  it('refuse un autre tapis et nomme la saisie, sans rien stocker du lot', async () => {
+    const r = await postActions(store, REF, { actions: [read('action-0001'), read('action-0002', { teamId: 'B', runnerId: 'q1' })] }, NOW);
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'bad_action', reason: 'scope', id: 'action-0002' });
+    expect(await count()).toBe(0);
+  });
+
+  it('refuse ce qui touche toute la course : départ, verrou, pause générale, ajustement, publication', async () => {
+    for (const a of [start, { ...start, id: 'action-lock', kind: 'lock' }, { ...start, id: 'action-unlk', kind: 'unlock' }, { ...start, id: 'action-paus', kind: 'pause' }, adj, { ...start, id: 'action-publ', kind: 'publish', upTo: { A: 5 } }]) {
+      expect(await refused(REF, a)).toMatchObject({ error: 'bad_action', reason: 'scope' });
+    }
+    expect(await count()).toBe(0);
+    expect((await postActions(store, REF, { actions: [{ ...start, id: 'action-paus', kind: 'pause', teamId: 'A' }] }, NOW)).status).toBe(200);
+  });
+
+  it('corrige les saisies de son binôme, jamais un ajustement de l’organisateur ni un autre tapis', async () => {
+    const binome: Actor = { role: 'referee', referee: referee({ id: 'ref-A2', name: 'Omar' }) };
+    await postActions(store, binome, { actions: [read('action-0001')] }, NOW);
+    await postActions(store, ADMIN, { actions: [adj, read('action-000B', { teamId: 'B', runnerId: 'q1' })] }, NOW);
+    expect((await postActions(store, REF, { actions: [{ id: 'action-edit', at: T0 + 1, device: 'd', kind: 'edit', target: 'action-0001', dam: 120 }] }, NOW)).status).toBe(200);
+    expect(await refused(REF, { id: 'action-vd01', at: T0 + 1, device: 'd', kind: 'void', target: 'action-adj1' })).toMatchObject({ reason: 'scope' });
+    expect(await refused(REF, { id: 'action-vd02', at: T0 + 1, device: 'd', kind: 'void', target: 'action-000B' })).toMatchObject({ reason: 'scope' });
+  });
+
+  it('reçoit, en la signalant, une saisie faite avant un changement de tapis', async () => {
+    const moved: Actor = { role: 'referee', referee: referee({ teamId: 'B', prevTeamId: 'A', movedAt: T0 + 10 }) };
+    expect((await postActions(store, moved, { actions: [read('action-0001', { at: T0 + 5 })] }, NOW)).status).toBe(200);
+    expect((await store.load()).actions[0]).toMatchObject({ flag: 'reassigned', refereeId: 'ref-A' });
+    expect(await refused(moved, read('action-0002', { at: T0 + 20 }))).toMatchObject({ reason: 'scope' });
+  });
+
+  it('un arbitre désactivé ne rend que ses saisies d’avant', async () => {
+    const off: Actor = { role: 'referee', referee: referee({ active: false, deactivatedAt: T0 + 10 }) };
+    expect((await postActions(store, off, { actions: [read('action-0001', { at: T0 + 5 })] }, NOW)).status).toBe(200);
+    expect(await refused(off, read('action-0002', { at: T0 + 20 }))).toMatchObject({ reason: 'scope' });
+  });
+
+  it('la publication est réservée à l’organisateur, vérifiée, et permise course verrouillée', async () => {
+    const pub = (upTo: unknown) => ({ id: `action-pub${JSON.stringify(upTo).length}`, at: T0 + 1, device: 'd', kind: 'publish', upTo });
+    expect(await refused(ADMIN, pub({ Z: 1 }))).toMatchObject({ reason: 'bad' });
+    expect(await refused(ADMIN, pub({ A: -1 }))).toMatchObject({ reason: 'bad' });
+    expect(await refused(ADMIN, pub({}))).toMatchObject({ reason: 'bad' });
+    await postActions(store, ADMIN, { actions: [{ id: 'action-lock', at: T0, device: 'd', kind: 'lock' }] }, NOW);
+    expect((await postActions(store, ADMIN, { actions: [pub({ A: 1, B: 1 })] }, NOW)).status).toBe(200);
+  });
+});
+
+describe('ce que reçoit la page d’arbitrage', () => {
+  it('un arbitre ne reçoit que son tapis, et personne ne reçoit les codes', async () => {
+    await store.saveReferee(referee());
+    await store.saveReferee(referee({ id: 'ref-B', teamId: 'B', codeHash: 'secret-b' }));
+    await store.addNudge({ id: 'n1', teamId: 'B', at: T0, text: 'vite' });
+    await postActions(store, ADMIN, { actions: [
+      { id: 'action-strt', at: T0, device: 'd', kind: 'start' }, read('action-0001'), read('action-000B', { teamId: 'B', runnerId: 'q1' }),
+      { id: 'action-edtB', at: T0 + 1, device: 'd', kind: 'edit', target: 'action-000B', dam: 5 }, { id: 'action-publ', at: T0 + 2, device: 'd', kind: 'publish', upTo: { A: 9, B: 9 } },
+    ] }, NOW);
+    const data = await store.load();
+    const v = refereeView(data, REF);
+    expect(v.teams.map((t) => t.id)).toEqual(['A']);
+    expect(v.runners.map((r) => r.id)).toEqual(['r1']);
+    expect(v.actions.map((a) => a.id)).toEqual(['action-strt', 'action-0001']);
+    expect(v.nudges).toEqual([]);
+    expect(v.referees.map((r) => r.id)).toEqual(['ref-A']);
+    expect(v.me).toEqual({ id: 'ref-A', name: 'Sara', teamId: 'A' });
+    expect(JSON.stringify(v)).not.toMatch(/secret-b|"codeHash":"h"/);
+    const all = refereeView(data, ADMIN);
+    expect(all.teams).toHaveLength(2);
+    expect(JSON.stringify(all)).not.toMatch(/secret-b/);
+  });
+});
+
+describe('ce que voit le public', () => {
+  const go = async () => {
+    await postActions(store, ADMIN, { actions: [{ id: 'action-strt', at: T0, device: 'd', kind: 'start' }, read('action-0001', { dam: 0 }), read('action-000B', { teamId: 'B', runnerId: 'q1', dam: 0 })] }, T0);
+  };
+  const snap = async (now: number) => (await publicState(store, null, now)) as PublicSnapshot;
+
+  it('avant toute publication : zéro kilomètre, mais le coureur sur le tapis', async () => {
+    await go();
+    await postActions(store, REF, { actions: [read('action-0002', { at: T0 + 60_000, dam: 300 })] }, T0 + 60_000);
+    const s = await snap(T0 + 2 * 60_000);
+    expect(s.publishedAt).toBeNull();
+    expect(s.teams.map((t) => t.totalDam)).toEqual([0, 0]);
+    expect(s.combinedDam).toBe(0);
+    expect(s.teams.find((t) => t.id === 'A')?.currentRunnerId).toBe('r1');
+    expect(JSON.stringify(s)).not.toContain('300');
+  });
+
+  it('la publication révèle les chiffres, puis les suivants attendent', async () => {
+    await go();
+    await postActions(store, REF, { actions: [read('action-0002', { at: T0 + 60_000, dam: 300 })] }, T0 + 60_000);
+    const seq = (await store.load()).actions.at(-1)!.seq;
+    await postActions(store, ADMIN, { actions: [{ id: 'action-publ', at: T0 + 2 * 60_000, device: 'd', kind: 'publish', upTo: { A: seq } }] }, T0 + 2 * 60_000);
+    await postActions(store, REF, { actions: [read('action-0003', { at: T0 + 3 * 60_000, dam: 500 })] }, T0 + 3 * 60_000);
+    const s = await snap(T0 + 4 * 60_000);
+    expect(s.publishedAt).toBe(T0 + 2 * 60_000);
+    expect(s.teams.find((t) => t.id === 'A')?.totalDam).toBe(300);
+    expect(s.runners.find((r) => r.id === 'r1')?.runMs).toBe(2 * 60_000);
+  });
+
+  it('sans organisateur, le tour se publie tout seul une fois le délai passé', async () => {
+    await store.saveSettings({ startAt: T0, endAt: T0 + 12 * 3_600_000 });
+    await go();
+    await postActions(store, REF, { actions: [read('action-0002', { at: T0 + 15 * 60_000, dam: 300 })] }, T0 + 15 * 60_000);
+    expect((await snap(T0 + 19 * 60_000)).teams.find((t) => t.id === 'A')?.totalDam).toBe(0);
+    await runAutoPublish(store, T0 + 20 * 60_000, true);
+    await runAutoPublish(store, T0 + 20 * 60_000 + 500, true);
+    const s = await snap(T0 + 21 * 60_000);
+    expect(s.teams.find((t) => t.id === 'A')?.totalDam).toBe(300);
+    expect((await store.load()).actions.filter((a) => a.kind === 'publish')).toHaveLength(1);
   });
 });
