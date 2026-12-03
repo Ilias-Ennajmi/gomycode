@@ -13,6 +13,11 @@ type Gs = {
   runnerValues: (t: BackupTeam) => unknown[][];
   addedKmFormula: (row: number) => string;
   isUsable: (json: unknown) => boolean;
+  totalFormula: (lastRow: number) => string;
+  lastFilledRow: (t: BackupTeam) => number;
+  teamSignature: (t: BackupTeam, json: Backup) => string;
+  totalsMessage: (rows: { name: string; sheet: number; app: number }[]) => string;
+  failureAlert: (count: number) => boolean;
 };
 
 const ctx = vm.createContext({});
@@ -87,5 +92,30 @@ describe('backup-sheet.gs', () => {
     expect(gs.teamTabName({ treadmill: 3, name: 'Atlas' })).toBe('Tapis 3 · Atlas');
     expect(gs.teamTabName({ treadmill: 3, name: 'Une équipe au nom vraiment beaucoup trop long' }).length).toBeLessThanOrEqual(30);
     expect(gs.teamTabName({ treadmill: 1, name: "L'équipe [A]" })).not.toMatch(/[[\]'*?:/\\]/);
+  });
+
+  it('total : les km « depuis le dernier tour » ne comptent plus dès qu’un tour est saisi à la main', () => {
+    expect(gs.totalFormula(54)).toBe('=ROUND(SUM(E6:E54)+IF(COUNT(INDIRECT("C"&(AE8+1)&":C54"))>0,0,AE5),2)');
+    const t = fixture().teams[0];
+    const last = gs.lastFilledRow(t);
+    expect(gs.roundValues(t)[last - 6][2]).not.toBe('');
+    expect(gs.roundValues(t).slice(last - 6 + 1).every((r) => r[2] === '')).toBe(true);
+    expect(gs.lastFilledRow(fixture().teams[1])).toBe(5);
+  });
+
+  it("la signature d'une équipe ignore l'heure de la lecture", () => {
+    const a = fixture();
+    const b = { ...a, generatedAt: a.generatedAt + 60_000, clock: '09:11:00' };
+    expect(gs.teamSignature(a.teams[0], a)).toBe(gs.teamSignature(b.teams[0], b));
+    expect(gs.teamSignature(a.teams[0], a)).not.toBe(gs.teamSignature(a.teams[0], { ...a, status: 'finished' }));
+  });
+
+  it('signale un écart entre la feuille et l’application', () => {
+    expect(gs.totalsMessage([{ name: 'A', sheet: 3.3, app: 3.3 }, { name: 'B', sheet: 1.004, app: 1 }])).toBe('');
+    expect(gs.totalsMessage([{ name: 'A', sheet: 2, app: 3.3 }])).toBe('écart feuille/app : A (feuille 2 km, app 3.3 km)');
+  });
+
+  it('un courriel au 3e échec de suite, pas avant ni à chaque minute', () => {
+    expect([1, 2, 3, 4, 10].map((n) => gs.failureAlert(n))).toEqual([false, false, true, false, false]);
   });
 });

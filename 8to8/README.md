@@ -71,9 +71,11 @@ Ensuite un menu **8 to 8** apparaît dans la feuille (Installer / réparer, Sync
 - **Tableau de bord** (dernier onglet) : la case *Synchro automatique*, le classement, les km par heure avec un graphique, tous les coureurs triés par distance.
 - **Copies** : une copie de la feuille par heure de course dans le dossier Drive « 8to8 sauvegardes », plus une à l'arrivée.
 
-**Saisie à la main** : décocher *Synchro automatique*. La feuille n'est plus réécrite ; il suffit de remplir « Chiffre tapis » à chaque tour (et « Ajustement » après une remise à zéro du tapis) : les totaux, le classement et la grille se recalculent seuls.
+**Saisie à la main** : décocher *Synchro automatique*. La feuille n'est plus réécrite ; il suffit de remplir « Chiffre tapis » à chaque tour (et « Ajustement » après une remise à zéro du tapis) : les totaux, le classement et la grille se recalculent seuls. Attention : recocher la case réécrit les colonnes brutes avec les chiffres de l'application (les saisies à la main sont remplacées).
 
-**Sécurité** : `GET /api/backup` exige l'en-tête `x-backup-key` (401 sinon, 503 si `BACKUP_KEY` n'est pas réglée). Elle ne fait que lire : aucune publication, aucun téléphone. Si l'application renvoie une erreur ou une course sans équipe, la feuille garde ses chiffres et affiche l'erreur dans le bandeau ; une course soudain sans aucun relevé est refusée tant que l'on n'a pas choisi *Accepter une course vide* (après une répétition remise à zéro).
+**Alertes** : si la synchro échoue trois fois de suite, un courriel part vers le compte Google qui a installé le script. À chaque minute, le script vérifie aussi que le total de chaque onglet retombe sur celui de l'application ; sinon le bandeau affiche « écart feuille/app ». Dans Apps Script › Déclencheurs, régler les notifications d'échec sur « Immédiatement ».
+
+**Sécurité** : `GET /api/backup` exige l'en-tête `x-backup-key` (401 sinon, 503 si `BACKUP_KEY` n'est pas réglée). Elle ne fait que lire : aucune publication, aucun téléphone. Si l'application renvoie une erreur ou une course sans équipe, la feuille garde ses chiffres et affiche l'erreur dans le bandeau ; une course soudain sans aucun relevé est refusée (synchro comme réinstallation) tant que l'on n'a pas choisi *Accepter une course vide* (après une répétition remise à zéro). La clé est lisible par toute personne qui peut modifier le script de la feuille : ne pas partager la feuille en modification.
 
 ## Architecture
 

@@ -68,7 +68,10 @@ describe('buildBackup', () => {
     const mk = maker();
     const first = mk(reading('A', 'a1', 250), T0 + 15 * MIN);
     const d = data([mk({ kind: 'start' }, T0), mk(reading('A', 'a1', 0), T0), first, mk({ kind: 'void', target: first.id }, T0 + 16 * MIN)]);
-    expect(A(buildBackup(d, T0 + 20 * MIN, ORIGIN)).rounds[1].display).toBeNull();
+    const r = A(buildBackup(d, T0 + 20 * MIN, ORIGIN)).rounds[1];
+    expect(r.display).toBeNull();
+    expect(r.status).toBe('annulé'); // la trace de l'annulation reste visible
+    expect(r.time).toBe('07:15:00');
   });
 
   it('statuts publié, en attente, douteux, auteur et photo', () => {

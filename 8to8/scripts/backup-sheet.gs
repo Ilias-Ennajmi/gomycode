@@ -72,6 +72,38 @@ function filledCount(json) {
   }, 0);
 }
 
+/** Ligne de la feuille du dernier tour rempli par la synchro (5 s'il n'y en a aucun). */
+function lastFilledRow(t) {
+  var last = FIRST_ROW - 1;
+  t.rounds.forEach(function (r, i) { if (r.display !== null) last = FIRST_ROW + i; });
+  return last;
+}
+
+/**
+ * Total km de l'onglet. Les km courus depuis le dernier tour (AE5, venus de l'app) ne comptent que tant
+ * qu'aucun tour n'a été rempli sous la ligne AE8 : un tour saisi à la main les contient déjà.
+ */
+function totalFormula(lastRow) {
+  return '=ROUND(SUM(E' + FIRST_ROW + ':E' + lastRow + ')+IF(COUNT(INDIRECT("C"&(' + META_COL + '8+1)&":C' + lastRow + '"))>0,0,' + META_COL + '5),2)';
+}
+
+/** Ce qui, dans la réponse, change l'onglet d'une équipe (sans l'heure de la lecture). */
+function teamSignature(t, json) {
+  return JSON.stringify([t, json.status, json.end]);
+}
+
+/** Message d'écart quand le total de la feuille ne retombe pas sur celui de l'app ('' si tout va bien). */
+function totalsMessage(rows) {
+  var bad = rows.filter(function (r) { return typeof r.sheet !== 'number' || Math.abs(r.sheet - r.app) > 0.01; });
+  if (!bad.length) return '';
+  return 'écart feuille/app : ' + bad.map(function (r) { return r.name + ' (feuille ' + r.sheet + ' km, app ' + r.app + ' km)'; }).join(', ');
+}
+
+/** Un seul courriel par panne : au troisième échec de suite. */
+function failureAlert(count) {
+  return count === 3;
+}
+
 function quote(name) {
   return "'" + name + "'";
 }
@@ -84,8 +116,8 @@ function bannerFormula(meta) {
 }
 
 function staleRule(meta) {
-  var at = '(' + meta + '$1/86400000+DATE(1970,1,1))';
-  return '=OR(' + meta + '$1="",(NOW()-' + at + ')*1440>3,' + meta + '$2<>"")';
+  var at = '($' + meta + '$1/86400000+DATE(1970,1,1))';
+  return '=OR($' + meta + '$1="",(NOW()-' + at + ')*1440>3,$' + meta + '$2<>"")';
 }
 
 // ───────────────────────── Menu et installation ─────────────────────────
@@ -114,8 +146,15 @@ function setup() {
 
   var res = fetchBackup_();
   if (!res.json) { ui.alert('Lecture impossible : ' + res.error); return; }
+  if (emptyRaceRefused_(res.json)) {
+    ui.alert("L'application renvoie une course sans relevé alors que la feuille en contient : rien n'a été modifié. Si c'est voulu (après une répétition), utilisez le menu « Accepter une course vide ».");
+    return;
+  }
 
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
   var ss = SpreadsheetApp.getActive();
+  forgetSignatures_();
   ss.setSpreadsheetTimeZone('Etc/GMT'); // la course est à l'heure GMT (Maroc, 19 déc. 2026)
   ss.setRecalculationInterval(SpreadsheetApp.RecalculationInterval.ON_CHANGE_AND_MINUTE);
   res.json.teams.forEach(function (t) { teamSheet_(ss, t, res.json); });
@@ -126,13 +165,17 @@ function setup() {
     if (tr.getHandlerFunction() === 'sync') ScriptApp.deleteTrigger(tr);
   });
   ScriptApp.newTrigger('sync').timeBased().everyMinutes(1).create();
+  lock.releaseLock();
+  var t0 = Date.now();
   sync();
-  ui.alert('Installé. La feuille se met à jour chaque minute.');
+  var took = Math.round((Date.now() - t0) / 100) / 10;
+  ui.alert('Installé. La feuille se met à jour chaque minute (une synchro a pris ' + took + ' s).');
 }
 
 /** Après une répétition remise à zéro : autorise à nouveau une course sans relevé. */
 function acceptEmpty() {
   PropertiesService.getScriptProperties().deleteProperty('FILLED');
+  forgetSignatures_();
   sync();
 }
 
@@ -141,40 +184,91 @@ function acceptEmpty() {
 function sync() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(0)) return;
+  var ss = SpreadsheetApp.getActive();
   try {
-    var ss = SpreadsheetApp.getActive();
     var dash = ss.getSheetByName(DASHBOARD);
     if (dash && dash.getRange('B2').getValue() !== true) return; // saisie à la main : on ne touche à rien
 
     var res = fetchBackup_();
-    if (!res.json) { writeError_(ss, res.error); return; }
+    if (!res.json) { fail_(ss, res.error); return; }
     var json = res.json;
 
     // Jamais de feuille vidée par une course vide : il faut le confirmer par le menu.
-    var props = PropertiesService.getScriptProperties();
-    var filled = filledCount(json);
-    var before = Number(props.getProperty('FILLED') || 0);
-    if (filled === 0 && before > 0) {
-      writeError_(ss, "l'application renvoie une course sans relevé — feuille gardée telle quelle (menu 8 to 8 › Accepter une course vide)");
+    if (emptyRaceRefused_(json)) {
+      fail_(ss, "l'application renvoie une course sans relevé — feuille gardée telle quelle (menu 8 to 8 › Accepter une course vide)");
       return;
     }
+    var props = PropertiesService.getScriptProperties();
+    var filled = filledCount(json);
     if (filled > 0) props.setProperty('FILLED', String(filled));
 
+    // Peu de lectures et rien d'écrit quand une équipe n'a pas changé : le quota de Google
+    // (90 min de script par jour sur un compte gratuit) doit tenir toute la journée.
+    var sheets = teamSheets_(ss);
     var created = false;
     json.teams.forEach(function (t) {
-      var sh = findTeamSheet_(ss, t.id);
-      if (!sh) { teamSheet_(ss, t, json); created = true; return; }
+      var sh = sheets[t.id];
+      var sig = digest_(teamSignature(t, json));
+      if (!sh) { sheets[t.id] = teamSheet_(ss, t, json); created = true; props.setProperty('SIG_' + t.id, sig); return; }
       if (sh.getName() !== teamTabName(t)) sh.setName(teamTabName(t));
+      if (props.getProperty('SIG_' + t.id) === sig) return;
       writeTeam_(sh, t, json);
+      props.setProperty('SIG_' + t.id, sig);
     });
     if (created || !dash) buildDashboard_(ss, json);
     dash = ss.getSheetByName(DASHBOARD);
-    dash.getRange('Z1:Z2').setValues([[json.generatedAt], ['']]);
+
+    // Contrôle : le total de chaque onglet doit retomber sur celui de l'app.
+    SpreadsheetApp.flush();
+    var check = totalsMessage(json.teams.map(function (t) {
+      return { name: teamTabName(t), sheet: sheets[t.id].getRange('B3').getValue(), app: t.totalKm };
+    }));
+    json.teams.forEach(function (t) { sheets[t.id].getRange(META_COL + '1:' + META_COL + '2').setValues([[json.generatedAt], [check]]); });
+    dash.getRange('Z1:Z2').setValues([[json.generatedAt], [check]]);
+    props.setProperty('FAILS', '0');
 
     hourlyCopy_(ss, json);
+  } catch (e) {
+    fail_(ss, 'erreur du script (' + String(e && e.message || e).slice(0, 120) + ')');
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Échec : message dans les bandeaux, et un courriel à l'organisateur au troisième échec de suite. */
+function fail_(ss, message) {
+  try { writeError_(ss, message); } catch (e) { /* le courriel part quand même */ }
+  var props = PropertiesService.getScriptProperties();
+  var count = Number(props.getProperty('FAILS') || 0) + 1;
+  props.setProperty('FAILS', String(count));
+  if (failureAlert(count)) {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '8 to 8 : la sauvegarde Google Sheet ne se met plus à jour',
+      'Trois échecs de suite. Dernier message : ' + message + '\n\nFeuille : ' + ss.getUrl());
+  }
+}
+
+function emptyRaceRefused_(json) {
+  return filledCount(json) === 0 && Number(PropertiesService.getScriptProperties().getProperty('FILLED') || 0) > 0;
+}
+
+function forgetSignatures_() {
+  var props = PropertiesService.getScriptProperties();
+  props.getKeys().forEach(function (k) { if (k.indexOf('SIG_') === 0) props.deleteProperty(k); });
+}
+
+function digest_(text) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8));
+}
+
+/** Les onglets de tapis, par identifiant d'équipe (une lecture par onglet). */
+function teamSheets_(ss) {
+  var map = {};
+  ss.getSheets().forEach(function (sh) {
+    if (sh.getName() === DASHBOARD) return;
+    var id = sh.getRange(META_COL + '6').getValue();
+    if (id) map[id] = sh;
+  });
+  return map;
 }
 
 function fetchBackup_() {
@@ -237,10 +331,17 @@ function layoutTeam_(sh, t) {
   sh.getRange('F2').setValue('Tapis').setFontColor('#666666');
   sh.getRange('I2').setValue('Arbitres').setFontColor('#666666');
   sh.getRange('A3').setValue('Total km').setFontWeight('bold');
-  sh.getRange('B3').setFormula('=ROUND(SUM(E' + FIRST_ROW + ':E' + last + ')+' + META_COL + '5,2)')
+  sh.getRange('B3').setFormula(totalFormula(last))
     .setFontSize(16).setFontWeight('bold').setBackground(YELLOW).setNumberFormat('0.00');
   sh.getRange('F3').setValue('En cours').setFontColor('#666666');
   sh.getRange('I3').setValue('depuis').setFontColor('#666666');
+
+  // Heures écrites en texte « HH:MM » : les formules les lisent avec TIMEVALUE.
+  sh.getRange('A' + FIRST_ROW + ':B' + last).setNumberFormat('@');
+  sh.getRange('O' + FIRST_ROW + ':O' + (FIRST_ROW + STINT_ROWS - 1)).setNumberFormat('@');
+  sh.getRange('Q' + FIRST_ROW + ':Q' + (FIRST_ROW + STINT_ROWS - 1)).setNumberFormat('@');
+  sh.getRange('J3').setNumberFormat('@');
+  sh.getRange(META_COL + '4').setNumberFormat('@');
 
   // Titres des trois tableaux
   [['A4', 'Tours de 15 min'], ['M4', 'Relais'], ['W4', 'Par coureur']].forEach(function (x) {
@@ -300,6 +401,7 @@ function layoutTeam_(sh, t) {
       .setBackground('#f8c4c4').setRanges([rows]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('douteux').setBackground('#ffb74d').setRanges([status]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('en attente').setBackground('#fff59d').setRanges([status]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('annulé').setFontColor('#888888').setStrikethrough(true).setRanges([status]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Oui').setBackground('#f8c4c4').setRanges([under]).build(),
   ]);
 
@@ -334,7 +436,8 @@ function writeTeam_(sh, t, json) {
   sh.getRange('J2').setValue(t.referees);
   sh.getRange('G3').setValue(t.currentRunner);
   sh.getRange('J3').setValue(t.since);
-  sh.getRange(META_COL + '1:' + META_COL + '6').setValues([[json.generatedAt], [''], [json.status], [json.end], [t.sinceLastRoundKm], [t.id]]);
+  sh.getRange(META_COL + '3:' + META_COL + '6').setValues([[json.status], [json.end], [t.sinceLastRoundKm], [t.id]]);
+  sh.getRange(META_COL + '8').setValue(lastFilledRow(t));
 }
 
 /** Écrit les lignes et vide les lignes brutes en trop (jamais les colonnes de formules). */

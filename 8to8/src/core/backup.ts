@@ -10,7 +10,7 @@ import type { Action, Id, RaceData } from './types';
  * Copie de secours pour le Google Sheet : le journal mis en forme tapis par tapis.
  * Lecture seule. Aucune donnée personnelle hors prénom, nom et dossard.
  */
-export type BackupRound = { k: number; due: string; hour: number; time: string; display: number | null; adjust: number; runner: string; by: string; status: '' | 'publié' | 'en attente' | 'douteux'; photo: string };
+export type BackupRound = { k: number; due: string; hour: number; time: string; display: number | null; adjust: number; runner: string; by: string; status: '' | 'publié' | 'en attente' | 'douteux' | 'annulé'; photo: string };
 export type BackupStint = { runner: string; bib: string; start: string; startDisplay: number | null; end: string; endDisplay: number | null; adjust: number; km: number; minutes: number; current: boolean };
 export type BackupRunner = { name: string; bib: string; minMinutes: number };
 export type BackupTeam = { id: string; name: string; treadmill: number; color: string; referees: string; rank: number; totalKm: number; gapKm: number; currentRunner: string; since: string; sinceLastRoundKm: number; rounds: BackupRound[]; stints: BackupStint[]; runners: BackupRunner[] };
@@ -37,6 +37,7 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
     return r ? `${r.firstName} ${r.lastName}`.trim() : '';
   };
   const readings = race.effective.filter((a): a is typeof a & Reading => a.kind === 'reading' && !a.voided);
+  const voided = race.effective.filter((a): a is typeof a & Reading => a.kind === 'reading' && a.voided);
   const byId = new Map(readings.map((a) => [a.id, a]));
   const roundCount = Math.round((s.endAt - s.startAt) / (Math.max(1, s.roundMin) * MIN));
   const perHour = Math.max(1, Math.round(60 / Math.max(1, s.roundMin)));
@@ -49,6 +50,7 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
       const anomalies = new Set((tr?.anomalies ?? []).map((x) => x.actionId));
       const credits = race.credits.filter((c) => c.teamId === t.id);
       const mine = readings.filter((a) => a.teamId === t.id);
+      const mineVoided = voided.filter((a) => a.teamId === t.id);
       const creditBetween = (from: number, to: number) => credits.filter((c) => c.at > from && c.at <= to).reduce((sum, c) => sum + c.dam, 0);
 
       let prev: Reading | null = null;
@@ -76,6 +78,16 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
           row.status = anomalies.has(r.id) ? 'douteux' : r.seq <= (cuts[t.id] ?? 0) ? 'publié' : 'en attente';
           row.photo = proofs.has(r.id) ? `${origin}/preuve/${r.id}` : '';
           prev = r;
+        } else {
+          // Tour sans relevé valable mais avec un relevé annulé : on en garde la trace, sans chiffre
+          // (la colonne « chiffre tapis » reste vide, les formules l'ignorent).
+          const v = mineVoided.find((a) => a.at >= lo && a.at < hi);
+          if (v) {
+            row.time = formatClock(v.at);
+            row.runner = nameOf(v.runnerId);
+            row.by = v.actor === 'admin' ? 'Organisateur' : (v.refereeId && refName.get(v.refereeId)) || 'Arbitre';
+            row.status = 'annulé';
+          }
         }
         rounds.push(row);
       }
