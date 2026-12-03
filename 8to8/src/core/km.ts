@@ -29,3 +29,10 @@ export function formatPace(dam: number, ms: number): string {
 export function paceMsPerKm(dam: number, ms: number): number | null {
   return dam > 0 && ms > 0 ? ms / (dam / 100) : null;
 }
+
+/** Durée en heures et minutes, sans les secondes : « 1 h 17 », « 52 min ». */
+export function formatHm(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000));
+  const h = Math.floor(min / 60);
+  return h > 0 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
+}

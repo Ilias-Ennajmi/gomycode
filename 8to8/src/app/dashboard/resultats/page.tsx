@@ -1,5 +1,5 @@
 import { fr } from '@/core/fr';
-import { formatDuration, formatKm, formatPace } from '@/core/km';
+import { formatDuration, formatHm, formatKm, formatPace } from '@/core/km';
 import { formatLongDate } from '@/core/time';
 import { loadDashboard } from '../data';
 import { PrintButton } from './PrintButton';
@@ -10,7 +10,7 @@ const D = fr.dash;
 export default async function Resultats() {
   const d = await loadDashboard();
   const date = formatLongDate(d.data.settings.startAt);
-  const hm = (ms: number) => formatDuration(ms).replace(/:\d\d$/, '');
+  const hm = formatHm;
   const under = d.balance.flatMap((b) => b.runners.filter((r) => r.missingMs > 0).map((r) => ({ ...r, teamId: b.teamId, minMs: b.minMs })));
   return (
     <>

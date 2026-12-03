@@ -1,9 +1,8 @@
 import { fr } from '@/core/fr';
-import { formatDuration, formatKm } from '@/core/km';
+import { formatHm as hm, formatKm } from '@/core/km';
 import type { DashboardData } from './data';
 
 const D = fr.dash;
-const hm = (ms: number) => formatDuration(ms).replace(/:\d\d$/, '');
 
 /** Pour chaque équipe : le temps couru par chaque coureur face à son minimum, et les alertes. */
 export function Balance({ d }: { d: DashboardData }) {

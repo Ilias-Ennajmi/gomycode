@@ -32,6 +32,15 @@ sur l'écran public, les statistiques par coureur, l'équilibre des équipes.
 - L'**équilibre** (part de chaque coureur) est signalé dans le tableau de bord seulement. Une pénalité se
   saisit comme un ajustement, avec un motif.
 
+## Arbitres, tours de contrôle et publication
+
+- **Un code par arbitre.** Menu Arbitres : un ou deux arbitres par tapis, chacun avec un code à six chiffres (montré une seule fois, avec un QR code). Un arbitre ne voit et ne saisit que son tapis ; le départ, la pause générale et le verrouillage restent à l'organisateur.
+- **Un tour toutes les 15 minutes** (réglable). Le téléphone de l'arbitre sonne et affiche « Relevé du tour ». Le tableau de bord montre, tapis par tapis, qui a saisi, le dernier chiffre, la photo, et ce qui attend d'être publié.
+- **L'écran public ne montre que ce qui est publié.** Seuls le coureur sur le tapis et les pauses s'affichent en direct. L'organisateur publie tapis par tapis ou tous les tapis prêts ; passé le délai (5 minutes, réglable, 0 = jamais), les tapis sans chiffre douteux sont publiés automatiquement.
+- **Photo du tapis** après chaque relevé (proposée, obligatoire ou désactivée), gardée avec son heure et consultable par l'organisateur seulement.
+- **Équilibre** : chaque coureur doit courir au moins un pourcentage de sa part égale du temps (75 % par défaut : 1 h 30 à six, 1 h 07 à huit).
+- La migration `supabase/migrations/0002_e8to8_referees.sql` doit être appliquée avant de déployer cette version.
+
 ## Sans réseau
 
 La page de l'arbitre garde une copie de la course et une file des saisies non envoyées dans la tablette.

@@ -1,5 +1,5 @@
 import { fr } from '@/core/fr';
-import { formatDuration, formatKm } from '@/core/km';
+import { formatHm, formatKm } from '@/core/km';
 import { HELD, IDLE_ALERT_MS, roundAt } from '@/core/rounds';
 import { formatClock } from '@/core/time';
 import { nudgeTeam, publishTeams } from './actions';
@@ -26,7 +26,7 @@ export function Round({ d }: { d: DashboardData }) {
   const missing = round.rows.filter((r) => !r.filled);
   const cut = (rows: typeof round.rows) => rows.map((r) => `${r.teamId}:${r.maxSeq}`).join(',');
   const proofs = new Set(data.proofs.map((p) => p.actionId));
-  const refName = (id?: string | null) => data.referees.find((x) => x.id === id)?.name ?? fr.dash.actor.admin;
+  const refName = (a: { refereeId?: string | null; actor: 'admin' | 'referee' }) => data.referees.find((x) => x.id === a.refereeId)?.name ?? fr.dash.actor[a.actor];
 
   return (
     <section className="round">
@@ -73,13 +73,13 @@ export function Round({ d }: { d: DashboardData }) {
                   </td>
                   <td>
                     <span className="round-pill" data-ok={r.filled}>{r.filled ? R.done : R.waiting}</span>
-                    {idle && <span className="chip-warn">{R.idle(formatDuration(r.idleMs as number).replace(/:\d\d$/, ''))}</span>}
+                    {idle && <span className="chip-warn">{R.idle(formatHm(r.idleMs as number))}</span>}
                   </td>
                   <td>
                     {last ? (
                       <>
                         <span className="num">{hm(last.at)} · {formatKm(last.dam)} {fr.common.km}</span>
-                        <small className="muted"> {refName(last.refereeId)}</small>
+                        <small className="muted"> {refName(last)}</small>
                         {proofs.has(last.id) && <a className="tag" href={`/preuve/${last.id}`} target="_blank" rel="noreferrer">{R.photo}</a>}
                       </>
                     ) : '—'}

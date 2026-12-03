@@ -1,5 +1,5 @@
 import { fr } from '@/core/fr';
-import { formatDuration, formatKm } from '@/core/km';
+import { formatHm, formatKm } from '@/core/km';
 import { minRunMs } from '@/core/stats';
 import { getStore } from '@/core/store';
 import { epochToWall, formatClock, offsetLabel } from '@/core/time';
@@ -15,7 +15,7 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
   const flash = await searchParams;
   const { settings: s, actions } = await getStore().load();
   const blocked = actions.length > 0 && !s.rehearsal;
-  const share = (n: number) => formatDuration(minRunMs(s, n)).replace(/:\d\d$/, '');
+  const share = (n: number) => formatHm(minRunMs(s, n));
   const start = epochToWall(s.startAt);
   const end = epochToWall(s.endAt);
   const km = (dam: number) => formatKm(dam).replace(/,00$/, '');

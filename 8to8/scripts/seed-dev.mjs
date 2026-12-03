@@ -64,6 +64,8 @@ writeFileSync('.data/dev.json', JSON.stringify({
   version: 1,
   settings: { startAt, endAt: startAt + 12 * 3_600_000 },
   teams, runners, media: [], actions, images: {},
-  secrets: { admin: hash('admin'), referee: hash('1234') },
+  // Un arbitre par tapis : codes 111111, 222222… (empreinte calculée avec le secret de développement).
+  referees: teams.map((t, i) => ({ id: `ref-${i + 1}`, name: `Arbitre ${i + 1}`, teamId: t.id, codeHash: hash(`${String(i + 1).repeat(6)}|dev-only-secret-dev-only-secret-dev-only`), active: true, sort: i, gen: 1 })),
+  secrets: { admin: hash('admin') },
 }));
 console.log(`Magasin local prêt : ${teams.length} équipes, ${runners.length} coureurs, ${actions.length} actions, départ dans ${startIn} min.`);
