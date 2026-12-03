@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBackup } from '@/core/backup';
+import { backupKeyOk, buildBackup } from '@/core/backup';
 import type { Action, RaceData } from '@/core/types';
 import { maker, MIN, reading, runner, settings, T0, team } from './helpers';
 
@@ -99,5 +99,21 @@ describe('buildBackup', () => {
   it("n'expose pas les numéros de téléphone", () => {
     const b = buildBackup(data([]), T0, ORIGIN);
     expect(JSON.stringify(b)).not.toContain('0600000000');
+  });
+});
+
+describe('backupKeyOk', () => {
+  const key = 'x'.repeat(24);
+  it('refuse une clé absente ou fausse', () => {
+    expect(backupKeyOk(null, key)).toBe('bad');
+    expect(backupKeyOk('y'.repeat(24), key)).toBe('bad');
+    expect(backupKeyOk('', key)).toBe('bad');
+  });
+  it("considère une clé d'environnement absente ou trop courte comme non configurée", () => {
+    expect(backupKeyOk('k', undefined)).toBe('unset');
+    expect(backupKeyOk('short', 'short')).toBe('unset');
+  });
+  it('accepte la bonne clé', () => {
+    expect(backupKeyOk(key, key)).toBe('ok');
   });
 });

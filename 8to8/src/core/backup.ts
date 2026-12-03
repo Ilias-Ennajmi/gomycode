@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { publishCuts } from './publish';
 import { computeRace, type Race } from './race';
 import { ROUND_EARLY_MS, roundAt } from './rounds';
@@ -112,4 +113,12 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
     });
 
   return { generatedAt: now, clock: formatClock(now), status: race.status, start: hm(s.startAt), end: hm(s.endAt), roundMin: s.roundMin, teams };
+}
+
+/** Clé de la sauvegarde : une variable d'environnement de moins de 24 caractères compte comme absente. */
+export function backupKeyOk(given: string | null, expected: string | undefined): 'ok' | 'unset' | 'bad' {
+  if (!expected || expected.length < 24) return 'unset';
+  if (!given) return 'bad';
+  const h = (x: string) => createHash('sha256').update(x).digest();
+  return timingSafeEqual(h(given), h(expected)) ? 'ok' : 'bad';
 }
