@@ -66,7 +66,11 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
         if (r) {
           row.time = formatClock(r.at);
           row.display = km(r.dam);
-          if (prev) row.adjust = r2(km(creditBetween(prev.at, r.at)) - (km(r.dam) - km(prev.dam)));
+          // La feuille calcule « km ajoutés » = chiffre − chiffre précédent + ajustement ; sur le premier tour
+          // rempli, km ajoutés = ajustement. Ainsi la somme de la colonne retombe toujours sur le total de l'app.
+          row.adjust = prev
+            ? r2(km(creditBetween(prev.at, r.at)) - (km(r.dam) - km(prev.dam)))
+            : r2(km(creditBetween(-Infinity, r.at)));
           row.runner = nameOf(r.runnerId);
           row.by = r.actor === 'admin' ? 'Organisateur' : (r.refereeId && refName.get(r.refereeId)) || 'Arbitre';
           row.status = anomalies.has(r.id) ? 'douteux' : r.seq <= (cuts[t.id] ?? 0) ? 'publié' : 'en attente';

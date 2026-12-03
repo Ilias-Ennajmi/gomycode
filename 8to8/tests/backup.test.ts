@@ -54,6 +54,16 @@ describe('buildBackup', () => {
     expect(Math.round((r[2].display! - r[1].display! + r[2].adjust) * 100) / 100).toBe(2);
   });
 
+  it('le premier tour rempli porte ce qui a été crédité avant lui', () => {
+    const mk = maker();
+    const d = data([mk({ kind: 'start' }, T0), mk({ kind: 'adjust', teamId: 'A', dam: 50, reason: 'x' }, T0 + MIN), mk(reading('A', 'a1', 0), T0 + 15 * MIN)]);
+    const t = A(buildBackup(d, T0 + 16 * MIN, ORIGIN));
+    expect(t.rounds[0].display).toBeNull();
+    expect(t.rounds[1].display).toBe(0);
+    expect(t.rounds[1].adjust).toBe(0.5);
+    expect(t.totalKm).toBe(0.5);
+  });
+
   it('un relevé annulé ne remplit pas le tour', () => {
     const mk = maker();
     const first = mk(reading('A', 'a1', 250), T0 + 15 * MIN);
