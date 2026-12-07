@@ -1223,4 +1223,21 @@ export const FR: Record<string, string> = {
   "Tomorrow morning": "Demain matin",
   "This weekend": "Ce week-end",
   "Next week": "La semaine prochaine",
+  "Mark everything above as read": "Marquer tout ce qui est au-dessus comme lu",
+  "Nothing unread above": "Rien de non lu au-dessus",
+  "marked read": "marqués comme lus",
+  "marked read as you scrolled": "marqués comme lus en faisant défiler",
+  "Swipe right": "Balayer vers la droite",
+  "Swipe left": "Balayer vers la gauche",
+  Nothing: "Rien",
+  "Mark read as you scroll": "Marquer comme lu en faisant défiler",
+  "Articles that scroll off the top of a list are marked read, with Undo":
+    "Les articles qui sortent par le haut d’une liste sont marqués comme lus, avec Annuler",
+  "Swipe actions you choose": "Les actions de balayage que vous choisissez",
+  "Settings → Personalise → Swipe right / Swipe left":
+    "Réglages → Personnaliser → Balayer vers la droite / la gauche",
+  "Hold a card → Mark everything above as read":
+    "Appui long sur une carte → Marquer tout ce qui est au-dessus comme lu",
+  "Settings → Personalise → Mark read as you scroll":
+    "Réglages → Personnaliser → Marquer comme lu en faisant défiler",
 };

@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { useAiStatus, type AiStatus } from "@/lib/hooks/useAi";
 import { WhatsNew } from "@/components/layout/WhatsNew";
 import { SystemSheet } from "@/components/layout/SystemSheet";
+import { SWIPE_CHOICES, type SwipeAction } from "@/lib/swipe";
 import { useT, type Locale } from "@/lib/i18n";
 import { ACCENTS, useAccent } from "@/lib/hooks/useAccent";
 import { GOALS, useReadingGoal } from "@/lib/hooks/useReadingGoal";
@@ -289,6 +290,26 @@ export function SettingsPanel({
             on={personal.listSwipe === "actions"}
             onChange={(on) => update({ listSwipe: on ? "actions" : "tabs" })}
           />
+          {personal.listSwipe === "actions" && (
+            <>
+              <SwipeChoice
+                label={t("Swipe right")}
+                value={personal.swipeRight}
+                onChange={(swipeRight) => update({ swipeRight })}
+              />
+              <SwipeChoice
+                label={t("Swipe left")}
+                value={personal.swipeLeft}
+                onChange={(swipeLeft) => update({ swipeLeft })}
+              />
+            </>
+          )}
+          <Switch
+            label={t("Mark read as you scroll")}
+            hint={t("Articles that scroll off the top of a list are marked read, with Undo")}
+            on={personal.markReadOnScroll}
+            onChange={(on) => update({ markReadOnScroll: on })}
+          />
           <Switch
             label={t("Skip sponsors")}
             hint={t("Jump over sponsor reads in videos and episodes, with Undo")}
@@ -489,6 +510,46 @@ export function SettingsPanel({
 }
 
 /** A row with a switch on the right. */
+function SwipeChoice({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: SwipeAction;
+  onChange: (value: SwipeAction) => void;
+}) {
+  const { t } = useT();
+  return (
+    <div className="px-4 py-3">
+      <p className="text-sm font-medium">{label}</p>
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
+      >
+        {SWIPE_CHOICES.map((choice) => (
+          <button
+            key={choice.id}
+            type="button"
+            role="radio"
+            aria-checked={value === choice.id}
+            onClick={() => onChange(choice.id)}
+            className={cn(
+              "rounded-md px-1 py-1.5 text-xs transition-colors",
+              value === choice.id
+                ? "bg-background font-medium text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {t(choice.label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Switch({
   label,
   hint,

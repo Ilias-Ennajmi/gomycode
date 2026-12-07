@@ -7,10 +7,22 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 
 // Bump the version when there's something new to say; the sheet shows once per version.
-export const WHATS_NEW_VERSION = "2026.11.10c";
+export const WHATS_NEW_VERSION = "2026.12.08";
 const SEEN_KEY = "whats-new-seen";
 
 export const WHATS_NEW: { title: string; text: string }[] = [
+  {
+    title: "Swipe the way you like",
+    text: "Settings → Personalise: with card swipes on, choose what a swipe to the right and to the left does: Read later, Mark read, Archive or nothing. Left-handed? Swap them.",
+  },
+  {
+    title: "Mark read as you scroll",
+    text: "A new switch in Settings → Personalise: articles that scroll off the top of a list are marked read, with an Undo. Off until you turn it on.",
+  },
+  {
+    title: "Mark everything above as read",
+    text: "Hold a card (or right-click it) and choose Mark everything above as read: the quick way to clear a list down to where you stopped.",
+  },
   {
     title: "Episodes download by themselves",
     text: 'In the player\'s ⋯, tick "Download new episodes on Wi-Fi" for a show: its two newest unplayed episodes are kept on your phone whenever Reader is open on Wi-Fi, up to the storage limit you set in Downloads. Finished ones delete themselves.',
