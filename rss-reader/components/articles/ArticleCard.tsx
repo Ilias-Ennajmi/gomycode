@@ -4,7 +4,9 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   AlarmClock,
+  Archive,
   ArrowDownToLine,
+  ArrowUpToLine,
   Bookmark,
   Check,
   BookOpen,
@@ -34,7 +36,8 @@ import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import { Highlight } from "@/components/shared/Highlight";
 import type { ArticleSummary } from "@/lib/types";
 import { haptic } from "@/lib/native";
-import { cardSwipeActions } from "@/lib/hooks/usePersonal";
+import { cardSwipeActions, swipeChoices } from "@/lib/hooks/usePersonal";
+import { swipePlan } from "@/lib/swipe";
 import { isSnoozed } from "@/components/articles/SnoozeMenu";
 import { formatSnooze } from "@/lib/snooze";
 import { durationLabel } from "@/lib/hooks/useVideo";
@@ -71,6 +74,8 @@ interface ArticleCardProps {
   onArchive?: () => void;
   /** Swipe left on phones. */
   onToggleRead?: () => void;
+  /** Card menu: mark every unread article above this one read. */
+  onMarkAboveRead?: () => void;
   /** Long-press menu: hide everything from this source. */
   onMuteSource?: () => void;
   /** "cards": a big picture on top (News, YouTube); "list": a thumbnail on the side. */
@@ -106,6 +111,7 @@ export function ArticleCard({
   onSelectRelated,
   onArchive,
   onToggleRead,
+  onMarkAboveRead,
   onMuteSource,
   layout = "list",
   editorial = false,
@@ -160,6 +166,22 @@ export function ArticleCard({
     );
   }
 
+  // What each side of a swipe does, from Settings → Personalise (read when the finger moves,
+  // so a change made a moment ago applies at once).
+  function swipePlans() {
+    const { swipeRight, swipeLeft } = swipeChoices();
+    const has = { save: true, read: Boolean(onToggleRead), archive: Boolean(onArchive) };
+    return {
+      right: swipePlan(swipeRight, article, has),
+      left: swipePlan(swipeLeft, article, has),
+    };
+  }
+  function runSwipe(kind: "save" | "read" | "archive") {
+    if (kind === "save") onToggleSave();
+    else if (kind === "read") onToggleRead?.();
+    else onArchive?.();
+  }
+
   function onTouchStart(event: React.TouchEvent) {
     const t = event.touches[0];
     drag.current = { x: t.clientX, y: t.clientY, horizontal: null, dx: 0 };
@@ -186,7 +208,8 @@ export function ArticleCard({
       cancelHold();
     }
     if (!d.horizontal) return;
-    const limited = onToggleRead ? mx : Math.max(0, mx);
+    const plans = swipePlans();
+    const limited = Math.min(plans.right ? Infinity : 0, Math.max(plans.left ? -Infinity : 0, mx));
     const next = Math.max(-SWIPE_MAX, Math.min(SWIPE_MAX, limited));
     // A tick when the swipe starts to count, like native list actions.
     if (Math.abs(next) >= SWIPE_TRIGGER !== Math.abs(d.dx) >= SWIPE_TRIGGER) haptic();
@@ -203,10 +226,11 @@ export function ArticleCard({
     swiped.current = true;
     // Only swallow the click that some browsers fire right after the swipe.
     window.setTimeout(() => (swiped.current = false), 400);
-    if (moved >= SWIPE_TRIGGER) {
+    const plans = swipePlans();
+    if (moved >= SWIPE_TRIGGER && plans.right) {
       haptic("success");
-      onToggleSave();
-    } else if (moved <= -SWIPE_TRIGGER) onToggleRead?.();
+      runSwipe(plans.right.kind);
+    } else if (moved <= -SWIPE_TRIGGER && plans.left) runSwipe(plans.left.kind);
   }
 
   return (
@@ -234,29 +258,33 @@ export function ArticleCard({
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
         >
-          {dx !== 0 && (
-            <div
-              className={cn(
-                "absolute inset-0 flex items-center px-6 text-sm font-semibold text-white",
-                dx > 0 ? "justify-start bg-primary" : "justify-end bg-emerald-600"
-              )}
-              aria-hidden
-            >
-              {dx > 0 ? (
-                <span className="flex items-center gap-2">
-                  <Bookmark
-                    className={cn("h-5 w-5", Math.abs(dx) >= SWIPE_TRIGGER && "fill-current")}
-                  />
-                  {article.isSaved ? t("Remove from Later") : t("Read later")}
-                </span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  {article.isRead ? t("Mark unread") : t("Mark read")}
-                  <Check className="h-5 w-5" />
-                </span>
-              )}
-            </div>
-          )}
+          {dx !== 0 &&
+            (() => {
+              const plan = dx > 0 ? swipePlans().right : swipePlans().left;
+              if (!plan) return null;
+              const armed = Math.abs(dx) >= SWIPE_TRIGGER;
+              const Icon =
+                plan.kind === "save" ? Bookmark : plan.kind === "archive" ? Archive : Check;
+              return (
+                <div
+                  className={cn(
+                    "absolute inset-0 flex items-center px-6 text-sm font-semibold text-white",
+                    dx > 0 ? "justify-start" : "justify-end",
+                    plan.kind === "save"
+                      ? "bg-primary"
+                      : plan.kind === "archive"
+                        ? "bg-amber-600"
+                        : "bg-emerald-600"
+                  )}
+                  aria-hidden
+                >
+                  <span className={cn("flex items-center gap-2", dx < 0 && "flex-row-reverse")}>
+                    <Icon className={cn("h-5 w-5", armed && "fill-current")} />
+                    {t(plan.label)}
+                  </span>
+                </div>
+              );
+            })()}
           <div
             onClick={() => {
               // A swipe ends with a click on some browsers; it shouldn't open the article.
@@ -565,6 +593,18 @@ export function ArticleCard({
                 : t("Mark as read")}
           </ContextMenuItem>
         )}
+        {onMarkAboveRead && (
+          <ContextMenuItem
+            onSelect={() => {
+              haptic();
+              onMarkAboveRead();
+            }}
+            className="gap-2"
+          >
+            <ArrowUpToLine className="h-4 w-4" />
+            {t("Mark everything above as read")}
+          </ContextMenuItem>
+        )}
         {article.audioUrl && !article.isVideo && (
           <>
             <ContextMenuItem
@@ -662,6 +702,19 @@ export function ArticleCard({
                       onSelect: () => {
                         haptic();
                         onToggleRead();
+                      },
+                    },
+                  ]
+                : []),
+              ...(onMarkAboveRead
+                ? [
+                    {
+                      id: "above",
+                      label: "Mark everything above as read",
+                      icon: <ArrowUpToLine />,
+                      onSelect: () => {
+                        haptic();
+                        onMarkAboveRead();
                       },
                     },
                   ]

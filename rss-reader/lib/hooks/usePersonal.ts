@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { ViewType } from "@/lib/hooks/useReaderState";
 import { readPref, subscribePref, usePref } from "@/lib/prefs";
+import type { SwipeAction } from "@/lib/swipe";
 
 // Settings → Personalise: the small switches and the tab bar's order, one JSON blob in the
 // shared preference store (so the phone and the desktop agree).
@@ -28,6 +29,11 @@ export interface Personal {
   haptics: boolean;
   /** A sideways swipe on a list: move to the next tab, or act on the card (Later / read). */
   listSwipe: "tabs" | "actions";
+  /** What a swipe to the right / left does on a card, when cards are set to swipe. */
+  swipeRight: SwipeAction;
+  swipeLeft: SwipeAction;
+  /** Articles that scroll off the top of a list are marked read (with Undo). */
+  markReadOnScroll: boolean;
   /** The top tabs in order; hidden ones are left out of the bar. */
   tabs: ViewType[];
   hiddenTabs: ViewType[];
@@ -44,6 +50,9 @@ export const DEFAULT_PERSONAL: Personal = {
   density: "comfortable",
   haptics: true,
   listSwipe: "tabs",
+  swipeRight: "save",
+  swipeLeft: "read",
+  markReadOnScroll: false,
   tabs: TAB_TYPES,
   hiddenTabs: [],
   pinnedCategories: [],
@@ -95,6 +104,12 @@ export function usePersonal() {
 /** Cards act on a sideways swipe (Later / read) instead of it moving between tabs. */
 export function cardSwipeActions() {
   return load().listSwipe === "actions";
+}
+
+/** The two swipe choices, readable without React (the card's touch handlers). */
+export function swipeChoices() {
+  const { swipeRight, swipeLeft } = load();
+  return { swipeRight, swipeLeft };
 }
 
 export function hapticsEnabled() {

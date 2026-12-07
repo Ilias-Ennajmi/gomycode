@@ -16,6 +16,7 @@ import { StoryBubbles } from "@/components/stories/StoryBubbles";
 import { ContinueListening } from "@/components/audio/ContinueListening";
 import { episodeOf, useAudio } from "@/components/audio/AudioProvider";
 import { usePersonal } from "@/lib/hooks/usePersonal";
+import { scrolledPast, unreadAbove } from "@/lib/scroll-read";
 import dynamic from "next/dynamic";
 import { useAppEvent } from "@/lib/app-events";
 import { useListLayout } from "@/lib/hooks/useListLayout";
@@ -131,6 +132,14 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
   // same spot, and a list you haven't seen starts at the top.
   const listKey = JSON.stringify([listParams, sort, search, searchScope, searchSince]);
   const positions = React.useRef(new Map<string, number>());
+  React.useEffect(() => {
+    articlesRef.current = articles;
+  }, [articles]);
+  React.useEffect(() => {
+    // A different list: what was handled before no longer matters.
+    handledByScroll.current = new Set();
+    lastScrollTop.current = 0;
+  }, [listKey]);
   const restoreFor = React.useRef<string | null>(null);
   React.useEffect(() => {
     restoreFor.current = listKey;
@@ -145,10 +154,27 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
     scrollRef.current?.scrollTo({ top: saved });
   }, [listKey, isLoading, articles.length]);
   const onScrollList = (event: React.UIEvent<HTMLElement>) => {
-    positions.current.set(listKey, event.currentTarget.scrollTop);
+    const el = event.currentTarget;
+    positions.current.set(listKey, el.scrollTop);
     hideOnScroll(event);
-    setScrolledDown(event.currentTarget.scrollTop > 240);
+    setScrolledDown(el.scrollTop > 240);
+    const down = el.scrollTop > lastScrollTop.current;
+    lastScrollTop.current = el.scrollTop;
+    // Only a finger, wheel or key moving the list counts: a restored scroll position or a
+    // list growing under you must not mark anything read.
+    if (down && personal.markReadOnScroll && Date.now() - lastGesture.current < 1500) {
+      scheduleScrollRead();
+    }
   };
+  const lastScrollTop = React.useRef(0);
+  const lastGesture = React.useRef(0);
+  const noteGesture = () => {
+    lastGesture.current = Date.now();
+  };
+  const articlesRef = React.useRef<ArticleSummary[]>([]);
+  const handledByScroll = React.useRef(new Set<string>());
+  const scrollReadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollBurst = React.useRef<{ ids: string[]; at: number }>({ ids: [], at: 0 });
   const [scrolledDown, setScrolledDown] = React.useState(false);
 
   // Tapping the tab you're on, or the "new" pill, goes to the top.
@@ -271,6 +297,81 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : tr("Could not update article"));
     }
+  }
+
+  /** Flip the read mark on the cards already on screen, without reloading (and so moving) the list. */
+  function showRead(ids: string[], isRead: boolean) {
+    const set = new Set(ids);
+    void mutate(
+      (pages) =>
+        pages?.map((page) => ({
+          ...page,
+          articles: page.articles.map((a) => (set.has(a.id) ? { ...a, isRead } : a)),
+        })),
+      { revalidate: false }
+    );
+    globalMutate("/api/articles/counts");
+  }
+
+  async function undoRead(ids: string[]) {
+    await Promise.all(ids.map((id) => toggleArticleRead(id, false)));
+    showRead(ids, false);
+  }
+
+  /** "Mark everything above as read" in a card's menu. */
+  async function handleMarkAbove(index: number) {
+    const ids = unreadAbove(articles, index);
+    if (ids.length === 0) {
+      toast(tr("Nothing unread above"));
+      return;
+    }
+    try {
+      for (let i = 0; i < ids.length; i += 200) await markAllRead({ ids: ids.slice(i, i + 200) });
+      showRead(ids, true);
+      toast(`${ids.length} ${tr("marked read")}`, {
+        action: { label: tr("Undo"), onClick: () => void undoRead(ids) },
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr("Could not mark articles read"));
+    }
+  }
+
+  /** Settings → "Mark read as you scroll": what has gone past the top is read, with Undo. */
+  function scheduleScrollRead() {
+    if (scrollReadTimer.current) clearTimeout(scrollReadTimer.current);
+    scrollReadTimer.current = setTimeout(async () => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const byId = new Map(articlesRef.current.map((a) => [a.id, a]));
+      const top = el.getBoundingClientRect().top;
+      const cards = Array.from(el.querySelectorAll<HTMLElement>("[data-article-id]")).map(
+        (node) => ({
+          id: node.dataset.articleId ?? "",
+          bottom: node.getBoundingClientRect().bottom,
+          isRead: byId.get(node.dataset.articleId ?? "")?.isRead ?? true,
+        })
+      );
+      const ids = scrolledPast(cards, top, 24, handledByScroll.current);
+      if (ids.length === 0) return;
+      ids.forEach((id) => handledByScroll.current.add(id));
+      try {
+        await markAllRead({ ids });
+        showRead(ids, true);
+        // One toast for a run of scrolling, counting what it has marked so far.
+        const burst = scrollBurst.current;
+        burst.ids = Date.now() - burst.at > 6000 ? ids : [...burst.ids, ...ids];
+        burst.at = Date.now();
+        const all = burst.ids;
+        toast(`${all.length} ${tr("marked read as you scrolled")}`, {
+          id: "scroll-read",
+          duration: 4000,
+          action: { label: tr("Undo"), onClick: () => void undoRead(all) },
+        });
+      } catch {
+        // Not marked: they stay unread, and the next scroll tries again.
+        ids.forEach((id) => handledByScroll.current.delete(id));
+      }
+    }, 700);
   }
 
   async function handleArchive(article: ArticleSummary, archived: boolean) {
@@ -562,6 +663,9 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
           bindPull(node);
         }}
         onScroll={onScrollList}
+        onTouchMove={noteGesture}
+        onWheel={noteGesture}
+        onKeyDown={noteGesture}
         className="flex-1 overflow-y-auto overscroll-contain scrollbar-thin"
       >
         <PullIndicator pull={pull} refreshing={pulling} />
@@ -672,6 +776,7 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
                     onClick={() => handleSelect(article)}
                     onToggleSave={() => handleToggleSave(article)}
                     onToggleRead={() => handleToggleRead(article)}
+                    onMarkAboveRead={index > 0 ? () => handleMarkAbove(index) : undefined}
                     onMuteSource={() => handleMute(article)}
                     onSelectRelated={handleSelect}
                     layout={cardLayout}

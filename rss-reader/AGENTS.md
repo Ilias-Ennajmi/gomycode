@@ -338,6 +338,18 @@ same lookup outside components (toasts, helpers). `tests/i18n.test.ts` fails whe
 drawn, so add those keys by hand. _Android_ 1.2.0 adds Podcasts and Review shortcuts (needs signing, see
 `android/README.md`).
 
+**Swipes and marking read** (`lib/swipe.ts`, `lib/scroll-read.ts`, `usePersonal`). With
+`listSwipe: "actions"` a sideways swipe on a card runs `swipeRight` / `swipeLeft` (`save`,
+`read`, `archive`, `off`; archive only exists for Later items and falls back to read,
+`swipePlan`); the card reads the choice when the finger moves, so a change applies at once.
+`markReadOnScroll` (off by default): the list's `onScrollList` notes only scrolls that follow a
+touch, wheel or key within 1.5 s (a restored position or a growing list never counts), waits
+700 ms, and marks the unread cards whose bottom edge is 24 px above the list's top
+(`scrolledPast`) through `markAllRead({ ids })`. The cards are flipped to read in the SWR cache
+without a reload (`showRead`), because reloading an "unread" list would shift it under the
+finger; one toast counts a run of scrolling and its Undo reverses all of it. "Mark everything
+above as read" in a card's menu uses `unreadAbove`. `e2e/gestures.spec.ts` covers the three.
+
 **Delight.** _Stories_ (`lib/stories.ts`, `components/stories/`): `StoryBubbles` lists
 sources with unread (For You adds a "For you" bubble over the ranked pool) above For You and
 each source tab; `StoriesPlayer` is a full-screen `role="dialog"` flow over
@@ -665,8 +677,9 @@ Built in this order (see `git log -- rss-reader`):
     chosen) and the full-screen player loads when first opened (/reader first load 297 →
     267 kB); the parts of the five biggest components moved to sibling folders; a coverage
     spec opens Settings, Discover, News, makes a highlight and replays an offline change.
+32. Reading ergonomics: the swipe actions are yours to choose, articles can be marked read as
+    they scroll past (off by default), and a card's menu can mark everything above it read.
 
 ## Open ideas (not built yet)
 
-- "Mark read when scrolled past" in lists.
 - Android shortcut for Snoozed (needs a new APK; Search and Highlights already have one).

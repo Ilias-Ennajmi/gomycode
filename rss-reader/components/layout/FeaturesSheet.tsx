@@ -26,6 +26,21 @@ interface Feature {
 
 export const FEATURES: Feature[] = [
   {
+    title: "Swipe actions you choose",
+    where: "Settings → Personalise → Swipe right / Swipe left",
+    words: "swipe gesture left right archive later read card",
+  },
+  {
+    title: "Mark read as you scroll",
+    where: "Settings → Personalise → Mark read as you scroll",
+    words: "scroll past automatically read inbox zero",
+  },
+  {
+    title: "Mark everything above as read",
+    where: "Hold a card → Mark everything above as read",
+    words: "above earlier older catch up mark read all",
+  },
+  {
     title: "Ask your reader",
     where: "More → Ask",
     words: "question answer ai chat",
