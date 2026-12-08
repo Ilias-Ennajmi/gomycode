@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { lastPublishedByFeed } from "@/lib/feed-latest";
 import { fetchAndParseFeed } from "@/lib/rss";
 import { insertNewArticles, mapWithConcurrency } from "@/lib/ingest";
 import { runAiPipeline } from "@/lib/enrich";
@@ -48,10 +49,7 @@ export async function refreshFeeds(feedId?: string): Promise<RefreshResult | nul
 
   let feeds = all;
   if (!feedId) {
-    const latest = await prisma.article.groupBy({ by: ["feedId"], _max: { publishedAt: true } });
-    const lastPublished = new Map(
-      latest.map((row) => [row.feedId, row._max.publishedAt ?? undefined])
-    );
+    const lastPublished = await lastPublishedByFeed(all.map((feed) => feed.id));
     const now = Date.now();
     feeds = all.filter((feed) => isDue(feed, lastPublished.get(feed.id), now));
   }

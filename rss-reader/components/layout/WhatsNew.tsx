@@ -7,10 +7,14 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 
 // Bump the version when there's something new to say; the sheet shows once per version.
-export const WHATS_NEW_VERSION = "2026.12.08";
+export const WHATS_NEW_VERSION = "2026.12.09";
 const SEEN_KEY = "whats-new-seen";
 
 export const WHATS_NEW: { title: string; text: string }[] = [
+  {
+    title: "A faster start",
+    text: "Opening Reader asks for less, and the sources list no longer scans every article each time. Marking something read or saving it answers instantly instead of waiting for the connection.",
+  },
   {
     title: "Swipe the way you like",
     text: "Settings → Personalise: with card swipes on, choose what a swipe to the right and to the left does: Read later, Mark read, Archive or nothing. Left-handed? Swap them.",

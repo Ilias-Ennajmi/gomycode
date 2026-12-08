@@ -512,6 +512,21 @@ columns (styles only on existing nodes) when `reader-prefs.mode === "pages"`, ch
 `ReaderMenu` (⋯); `StarterPacks` + `POST /api/feeds/batch` follow a category's catalogue
 bundle on first run and from Settings.
 
+**What the app asks for when it opens** (`e2e/perf.spec.ts` guards it). Ten API calls on a
+plain open, measured. Dialogs that fetch their own data (Discover, News sources, the sources
+manager) are mounted only after their first opening (`useOpenedOnce` in `AppShell`), so
+their catalogue (62 kB), front page and quiet-source check wait until needed; add a new
+data-fetching dialog the same way. Lists use Prisma's `omit` (preview feature `omitApi`,
+`ARTICLE_LIST_OMIT` / `ARTICLE_RANKING_OMIT` in `lib/articles.ts`): embeddings are read only
+for For You and similar articles, transcripts never; `fullContent` stays because card reading
+times come from it. Per-source "last published" uses `lastPublishedByFeed`, which relies on
+the `(feedId, publishedAt DESC)` index: never go back to `groupBy` + `max` on `Article`
+(a full scan, 560 ms at 20,000 rows; the Postgres log showed 2.9 s on average). Taps on read
+and save flip the card in the SWR cache first (`patchCards`) and settle with the server after,
+undoing the flip if it fails. Measured and not fixed: the hourly video/transcript queue
+queries average 2–3.4 s (a partial index must be checked against the real parameterised
+plan first) and the topic rebuild deletes and re-reads embeddings each refresh.
+
 **Loaded on demand.** `lib/i18n-fr.ts` (the French strings) is imported dynamically by
 `lib/i18n.tsx` when the locale is French; `tr()` and `t()` answer in English until it has
 arrived, and `LocaleProvider` redraws when it does. Tests import the table from
@@ -679,6 +694,11 @@ Built in this order (see `git log -- rss-reader`):
     spec opens Settings, Discover, News, makes a highlight and replays an offline change.
 32. Reading ergonomics: the swipe actions are yours to choose, articles can be marked read as
     they scroll past (off by default), and a card's menu can mark everything above it read.
+
+33. Speed: the newest article per source comes from an index (`lib/feed-latest.ts`) instead of
+    reading the whole table on every open, lists stop reading embeddings and transcripts they
+    never send, closed dialogs no longer fetch their data at start, the unused Geist fonts are
+    gone, and read/save taps change the card at once.
 
 ## Open ideas (not built yet)
 

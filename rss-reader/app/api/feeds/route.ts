@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { lastPublishedByFeed } from "@/lib/feed-latest";
 import { FollowError, followSource, type FollowInput } from "@/lib/follow";
 import { runAiPipeline } from "@/lib/enrich";
 import { getFilterRules, hiddenKeywordClauses, mutedFeedIds } from "@/lib/filters";
@@ -24,12 +25,7 @@ export async function GET() {
     });
 
     // Newest article per feed, so the sources manager can flag quiet feeds.
-    const latest = await prisma.article.groupBy({
-      by: ["feedId"],
-      _max: { publishedAt: true },
-      where: { feedId: { in: feeds.map((f) => f.id) } },
-    });
-    const lastPublished = new Map(latest.map((row) => [row.feedId, row._max.publishedAt]));
+    const lastPublished = await lastPublishedByFeed(feeds.map((f) => f.id));
 
     const result = feeds.map((feed) => ({
       id: feed.id,

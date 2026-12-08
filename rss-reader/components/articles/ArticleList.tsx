@@ -275,43 +275,52 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
 
   async function handleToggleSave(article: ArticleSummary) {
     haptic();
+    // The card answers at once; the server catches up (and the list reloads behind it).
+    patchCards([article.id], { isSaved: !article.isSaved });
     try {
       await toggleArticleSaved(article.id, !article.isSaved);
       mutate();
     } catch (error) {
+      patchCards([article.id], { isSaved: article.isSaved });
       toast.error(error instanceof Error ? error.message : tr("Could not update article"));
     }
   }
 
   async function handleToggleRead(article: ArticleSummary) {
     haptic();
+    patchCards([article.id], { isRead: !article.isRead });
     try {
       await toggleArticleRead(article.id, !article.isRead);
       mutate();
       toast(article.isRead ? tr("Marked unread") : tr("Marked read"), {
         action: {
           label: tr("Undo"),
-          onClick: () => toggleArticleRead(article.id, article.isRead).then(() => mutate()),
+          onClick: () => {
+            patchCards([article.id], { isRead: article.isRead });
+            void toggleArticleRead(article.id, article.isRead).then(() => mutate());
+          },
         },
       });
     } catch (error) {
+      patchCards([article.id], { isRead: article.isRead });
       toast.error(error instanceof Error ? error.message : tr("Could not update article"));
     }
   }
 
-  /** Flip the read mark on the cards already on screen, without reloading (and so moving) the list. */
-  function showRead(ids: string[], isRead: boolean) {
+  /** Change cards already on screen at once, without reloading (and so moving) the list. */
+  function patchCards(ids: string[], changes: Partial<ArticleSummary>) {
     const set = new Set(ids);
     void mutate(
       (pages) =>
         pages?.map((page) => ({
           ...page,
-          articles: page.articles.map((a) => (set.has(a.id) ? { ...a, isRead } : a)),
+          articles: page.articles.map((a) => (set.has(a.id) ? { ...a, ...changes } : a)),
         })),
       { revalidate: false }
     );
     globalMutate("/api/articles/counts");
   }
+  const showRead = (ids: string[], isRead: boolean) => patchCards(ids, { isRead });
 
   async function undoRead(ids: string[]) {
     await Promise.all(ids.map((id) => toggleArticleRead(id, false)));

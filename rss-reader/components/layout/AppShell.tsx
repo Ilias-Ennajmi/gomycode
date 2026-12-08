@@ -48,6 +48,19 @@ function NowPlayingSheetOnDemand() {
   return opened ? <NowPlayingSheetLazy /> : null;
 }
 
+/**
+ * True from the first time `open` is true on. Dialogs that fetch their own data are mounted
+ * only then: a closed Discover dialog used to download its 62 kB catalogue, the front page
+ * and the sources list on every start.
+ */
+function useOpenedOnce(open: boolean) {
+  const [seen, setSeen] = React.useState(open);
+  React.useEffect(() => {
+    if (open) setSeen(true);
+  }, [open]);
+  return seen || open;
+}
+
 const DiscoverDialog = dynamic(
   () => import("@/components/discover/DiscoverDialog").then((m) => m.DiscoverDialog),
   { ssr: false }
@@ -178,12 +191,15 @@ function AppShellInner() {
     open: false,
     setup: false,
   });
+  const newsSourcesEver = useOpenedOnce(newsSources.open);
   const { mutate: globalMutate } = useSWRConfig();
 
   const [discoverOpen, setDiscoverOpen] = React.useState(false);
+  const discoverEver = useOpenedOnce(discoverOpen);
   const [discoverKind, setDiscoverKind] = React.useState<DiscoverKind>("all");
   const [manageCategoriesOpen, setManageCategoriesOpen] = React.useState(false);
   const [sourcesOpen, setSourcesOpen] = React.useState(false);
+  const sourcesEver = useOpenedOnce(sourcesOpen);
   const [sourcesAttention, setSourcesAttention] = React.useState(false);
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const [importOpmlOpen, setImportOpmlOpen] = React.useState(false);
@@ -508,24 +524,30 @@ function AppShellInner() {
         />
       )}
       <EmailNewsletterDialog open={emailNewsletterOpen} onOpenChange={setEmailNewsletterOpen} />
-      <DiscoverDialog
-        open={discoverOpen}
-        onOpenChange={setDiscoverOpen}
-        initialKind={discoverKind}
-      />
-      <NewsSourcesDialog
-        open={newsSources.open}
-        setup={newsSources.setup}
-        onOpenChange={(open) => setNewsSources((prev) => ({ ...prev, open }))}
-      />
-      <SourcesManager
-        open={sourcesOpen}
-        onOpenChange={setSourcesOpen}
-        onAddFeed={dialogActions.onAddFeed}
-        attention={sourcesAttention}
-        channel={sourcesChannel}
-        onChannelShown={() => setSourcesChannel(null)}
-      />
+      {discoverEver && (
+        <DiscoverDialog
+          open={discoverOpen}
+          onOpenChange={setDiscoverOpen}
+          initialKind={discoverKind}
+        />
+      )}
+      {newsSourcesEver && (
+        <NewsSourcesDialog
+          open={newsSources.open}
+          setup={newsSources.setup}
+          onOpenChange={(open) => setNewsSources((prev) => ({ ...prev, open }))}
+        />
+      )}
+      {sourcesEver && (
+        <SourcesManager
+          open={sourcesOpen}
+          onOpenChange={setSourcesOpen}
+          onAddFeed={dialogActions.onAddFeed}
+          attention={sourcesAttention}
+          channel={sourcesChannel}
+          onChannelShown={() => setSourcesChannel(null)}
+        />
+      )}
       <ManageCategoriesDialog open={manageCategoriesOpen} onOpenChange={setManageCategoriesOpen} />
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <CommandPalette

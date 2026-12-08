@@ -6,6 +6,8 @@ import { buildReadingProfile, scoreArticle } from "@/lib/ranking";
 import { cosine } from "@/lib/ai";
 import {
   ARTICLE_FEED_INCLUDE,
+  ARTICLE_LIST_OMIT,
+  ARTICLE_RANKING_OMIT,
   categoryFilter,
   newsFilter,
   newsletterFilter,
@@ -111,6 +113,7 @@ export async function GET(request: NextRequest) {
       const matches = await prisma.article.findMany({
         where: { ...where, id: { in: ranked } },
         include: ARTICLE_FEED_INCLUDE,
+        omit: ARTICLE_LIST_OMIT,
       });
       const order = new Map(ranked.map((id, i) => [id, i]));
       matches.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
@@ -133,6 +136,7 @@ export async function GET(request: NextRequest) {
           orderBy: { publishedAt: "desc" },
           take: FOR_YOU_CANDIDATES,
           include: ARTICLE_FEED_INCLUDE,
+          omit: ARTICLE_RANKING_OMIT,
         }),
         buildReadingProfile(),
       ]);
@@ -218,6 +222,7 @@ export async function GET(request: NextRequest) {
         skip: (page - 1) * limit,
         take: limit,
         include: ARTICLE_FEED_INCLUDE,
+        omit: ARTICLE_LIST_OMIT,
       }),
       // The Later queue shows how long it all takes to read.
       later === "queue" && page === 1 ? laterQueueMinutes() : Promise.resolve(undefined),
