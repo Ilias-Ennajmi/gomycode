@@ -110,7 +110,8 @@ function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: numbe
   if (teamId === undefined) return null;
   if (teamId === ref.teamId) return late ? { ...a, refereeId: ref.id, flag: 'reassigned' } : { ...a, refereeId: ref.id };
   // Saisie faite pour son ancien tapis, avant d'en changer : reçue, mais signalée à l'organisateur.
-  if (teamId === ref.prevTeamId && ref.movedAt && a.at <= ref.movedAt) return { ...a, refereeId: ref.id, flag: 'reassigned' };
+  // L'heure `a.at` vient du téléphone : la fenêtre se mesure aussi à l'heure du serveur, sinon il suffirait d'antidater.
+  if (teamId === ref.prevTeamId && ref.movedAt && a.at <= ref.movedAt && now - ref.movedAt <= DRAIN_MS) return { ...a, refereeId: ref.id, flag: 'reassigned' };
   return null;
 }
 
@@ -177,7 +178,8 @@ export function refereeView(data: RaceData, actor: Actor) {
   return {
     ...data,
     teams: data.teams.filter((t) => t.id === me.teamId),
-    runners: data.runners.filter((r) => r.teamId === me.teamId),
+    // Les téléphones des coureurs ne servent qu'à l'organisateur.
+    runners: data.runners.filter((r) => r.teamId === me.teamId).map((r) => ({ ...r, phone: '' })),
     actions: data.actions.filter(mine),
     media: [],
     proofs: data.proofs.filter((p) => byId.get(p.actionId) && mine(byId.get(p.actionId) as Action)),
@@ -199,7 +201,8 @@ export async function postProof(store: Store, actor: Actor | null, body: unknown
   // Le relevé n'est pas encore arrivé : le téléphone réessaiera après l'avoir envoyé.
   if (!a) return { status: 409, body: { error: 'unknown_action' } };
   if (a.kind !== 'reading') return { status: 400, body: { error: 'bad_request' } };
-  if (actor.role === 'referee' && a.teamId !== actor.referee.teamId && a.refereeId !== actor.referee.id) return { status: 403, body: { error: 'scope' } };
+  // La photo appartient à qui a saisi le relevé : le binôme ne peut pas la remplacer par la sienne.
+  if (actor.role === 'referee' && a.refereeId !== actor.referee.id) return { status: 403, body: { error: 'scope' } };
   try {
     parseImage(body.dataUrl);
   } catch {

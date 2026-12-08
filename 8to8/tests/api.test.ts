@@ -201,6 +201,11 @@ describe('un arbitre, un tapis', () => {
     expect(await refused(moved, read('action-0002', { at: T0 + 20 }))).toMatchObject({ reason: 'scope' });
   });
 
+  it("un arbitre changé de tapis n'écrit plus sur l'ancien passé l'heure de vidage, même en antidatant", async () => {
+    const moved: Actor = { role: 'referee', referee: referee({ teamId: 'B', prevTeamId: 'A', movedAt: T0 + 10 }) };
+    expect(await postActions(store, moved, { actions: [read('action-0001', { at: T0 + 5 })] }, T0 + 2 * 3_600_000)).toMatchObject({ status: 400, body: { reason: 'scope' } });
+  });
+
   it('un arbitre désactivé ne rend que ses saisies d’avant', async () => {
     const off: Actor = { role: 'referee', referee: referee({ active: false, deactivatedAt: T0 + 10 }) };
     expect((await postActions(store, off, { actions: [read('action-0001', { at: T0 + 5 })] }, NOW)).status).toBe(200);
@@ -230,6 +235,7 @@ describe('ce que reçoit la page d’arbitrage', () => {
     const v = refereeView(data, REF);
     expect(v.teams.map((t) => t.id)).toEqual(['A']);
     expect(v.runners.map((r) => r.id)).toEqual(['r1']);
+    expect(v.runners.every((r) => !('phone' in r) || r.phone === '')).toBe(true); // pas de téléphone chez l'arbitre
     expect(v.actions.map((a) => a.id)).toEqual(['action-strt', 'action-0001']);
     expect(v.nudges).toEqual([]);
     expect(v.referees.map((r) => r.id)).toEqual(['ref-A']);
@@ -292,6 +298,10 @@ describe('photo justificative', () => {
 
   it('sans session : 401', async () => {
     expect((await postProof(store, null, proof())).status).toBe(401);
+  });
+  it("le binôme ne peut pas joindre une photo au relevé de l'autre", async () => {
+    const binome: Actor = { role: 'referee', referee: referee({ id: 'ref-A2', name: 'Omar' }) };
+    expect((await postProof(store, binome, proof())).status).toBe(403);
   });
   it("l'arbitre du tapis joint sa photo, avec son nom et l'heure de la prise", async () => {
     expect((await postProof(store, REF, proof())).status).toBe(200);

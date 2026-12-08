@@ -5,10 +5,13 @@ import { lastPublish, publishedActions, publishTimes } from '@/core/publish';
 import { computeRace } from '@/core/race';
 import { currentRound, roundRows } from '@/core/rounds';
 import { balanceFlags, balanceRows, hourly, ranking, runnerStats } from '@/core/stats';
+import { requireRole } from '@/core/session';
 import { getStore } from '@/core/store';
 
 /** Tout ce que montrent le tableau de bord, les résultats et les exports, calculé d'un seul coup. */
 export async function loadDashboard() {
+  // Les pages et l'export vérifient déjà : le contrôle est répété ici pour qu'aucun appel futur ne l'oublie.
+  await requireRole('admin');
   const store = getStore();
   const now = Date.now();
   // Le filet de sécurité tourne aussi quand seul le tableau de bord est ouvert.
