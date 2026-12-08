@@ -198,3 +198,13 @@ small { color: #5b5d7c; font-weight: 400; }
 .media-team h3 { margin: 16px 0 8px; }
 .dash-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 .dash-filter a { padding: 4px 12px; border-radius: 999px; background: #eceef8; text-decoration: none; color: inherit; font-size: 14px; }
+
+/* Import d'un tableur */
+.import-help p { margin: 0 0 10px; }
+.import-text { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border: 1px solid #b9bcd8; border-radius: 10px; width: 100%; resize: vertical; }
+.table-scroll { overflow-x: auto; }
+.import-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.import-table th, .import-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.import-table tr[data-status='error'] { background: #fde3e1; }
+.import-err { color: #7a1610; white-space: normal; }
+.chip-new { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #dff5ea; color: #0b4f33; font-size: 12px; font-weight: 600; }

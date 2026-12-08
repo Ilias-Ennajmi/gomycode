@@ -1,5 +1,6 @@
 import 'server-only';
 import { paceMsPerKm } from '@/core/km';
+import { alarmItems } from '@/core/alarms';
 import { runAutoPublish } from '@/core/api';
 import { lastPublish, publishedActions, publishTimes } from '@/core/publish';
 import { computeRace } from '@/core/race';
@@ -30,12 +31,15 @@ export async function loadDashboard() {
     const runDam = T.stints.reduce((n, s) => n + s.dam, 0);
     return { ...r, team: teamById.get(r.teamId)!, race: T, runMs, runDam, paceMs: paceMsPerKm(runDam, runMs), switches: Math.max(0, T.stints.length - 1) };
   });
+  const rowsNow = k === null ? [] : roundRows(data, race, published, k, now);
+  const flags = balanceFlags(data.settings, race, data.runners, now);
   return {
     data, now, race, published, teams,
-    round: { k, rows: k === null ? [] : roundRows(data, race, published, k, now) },
+    round: { k, rows: rowsNow },
+    alarms: alarmItems(data.settings, race, data.teams, data.runners, rowsNow, flags, now),
     lastPublishAt: lastPublish(data.actions)?.at ?? null, stats, runnerById, teamById,
     balance: balanceRows(data.settings, race, data.runners, now),
-    flags: balanceFlags(data.settings, race, data.runners, now),
+    flags,
     curves: hourly(race, teams.map((t) => t.team), now),
   };
 }

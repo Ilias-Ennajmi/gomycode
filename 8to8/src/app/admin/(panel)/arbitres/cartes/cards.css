@@ -1,0 +1,29 @@
+/* Cartes des arbitres : 8 par feuille A4 (2 × 4), à découper le long des pointillés. */
+.cards-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.check input { width: 22px; height: 22px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; margin-top: 16px; }
+.ref-card {
+  background: #fff; color: #00003c; border: 1px dashed #8a8cab; border-radius: 6px; padding: 12px 14px 12px 18px;
+  position: relative; break-inside: avoid; font-family: inherit;
+}
+.ref-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--team); border-radius: 6px 0 0 6px; }
+.ref-card header { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #5b5d7c; }
+.ref-card header strong { font-size: 15px; color: #00003c; letter-spacing: 0; }
+.ref-card h2 { margin: 4px 0 0; font-size: 21px; line-height: 1.15; }
+.ref-card-team { margin: 0 0 8px; font-weight: 600; color: #2b2d55; }
+.ref-card-body { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; }
+.ref-card-body img { width: 112px; height: 112px; }
+.ref-card ol { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.35; display: grid; gap: 4px; }
+.ref-card-code { display: block; font-size: 24px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  .adm-top, .no-print { display: none !important; }
+  .adm, .adm-main { background: #fff !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .cards { grid-template-columns: 1fr 1fr; gap: 0; margin: 0; }
+  .ref-card { height: 68mm; border-radius: 0; box-sizing: border-box; padding: 4mm 5mm 4mm 7mm; }
+  .ref-card::before { border-radius: 0; }
+  .ref-card:nth-child(8n) { break-after: page; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

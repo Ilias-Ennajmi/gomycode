@@ -19,6 +19,11 @@ const csp = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Les images à partager lisent leurs polices et logos sur le disque : ils doivent partir avec les fonctions.
+  outputFileTracingIncludes: {
+    '/dashboard/partage': ['./assets/og/**', './public/brand/*-white.png'],
+    '/coureur/\\[id\\]/image': ['./assets/og/**', './public/brand/*-white.png'],
+  },
   async headers() {
     return [
       {

@@ -36,3 +36,9 @@ export function formatHm(ms: number): string {
   const h = Math.floor(min / 60);
   return h > 0 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
 }
+
+/** « 25 min », « 1 h 05 » : une durée lisible d'un coup d'œil, arrondie à la minute. */
+export function formatMinutes(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${two(m % 60)}`;
+}

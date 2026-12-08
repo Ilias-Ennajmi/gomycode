@@ -22,6 +22,7 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
           <a href="/ecran" target="_blank" rel="noreferrer">{N.screen}</a>
           <span className="adm-sep" />
           <Link href="/admin">{N.teams}</Link>
+          <Link href="/admin/import">{fr.importer.nav}</Link>
           <Link href="/admin/arbitres">{N.referees}</Link>
           <Link href="/admin/reglages">{N.settings}</Link>
           <Link href="/admin/regie">{N.director}</Link>

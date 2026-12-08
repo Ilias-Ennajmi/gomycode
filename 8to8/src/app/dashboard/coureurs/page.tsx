@@ -1,0 +1,55 @@
+import { headers } from 'next/headers';
+import { fr } from '@/core/fr';
+import { formatKm } from '@/core/km';
+import { publicUrl } from '@/core/origin';
+import { phoneLinks } from '@/core/phone';
+import { requireRole } from '@/core/session';
+import { runnerStats } from '@/core/stats';
+import { loadPublished } from '../../results';
+
+const S = fr.share;
+
+/** Les pages de résultat des coureurs, avec un envoi WhatsApp tout prêt pour chacun. */
+export default async function Coureurs() {
+  await requireRole('admin');
+  const { data, race } = await loadPublished();
+  const h = await headers();
+  const done = race.status === 'finished';
+  const stats = new Map(runnerStats(race, data.runners).map((s) => [s.runnerId, s]));
+  const teams = data.teams.filter((t) => !t.archived).sort((a, b) => a.treadmill - b.treadmill);
+  return (
+    <>
+      <h1>{S.runnersTitle}</h1>
+      <p className="muted">{S.runnersIntro}</p>
+      {!done && <p className="flash" data-tone="warn">{S.runnersNotYet}</p>}
+      <p className="share-tools">
+        <a className="b" href="/dashboard/partage" download="8to8-classement.png">{S.rankingButton}</a>
+        <span className="muted">{S.rankingNote}</span>
+      </p>
+      {teams.map((t) => (
+        <section key={t.id} className="card table-wrap">
+          <h2><i className="dot" style={{ background: t.color }} /> {fr.common.treadmill} {t.treadmill} · {t.name}</h2>
+          <table>
+            <tbody>
+              {data.runners.filter((r) => r.teamId === t.id && !r.archived).sort((a, b) => a.sort - b.sort).map((r) => {
+                const dam = stats.get(r.id)?.dam ?? 0;
+                const url = publicUrl(h, `/coureur/${r.id}`) ?? `/coureur/${r.id}`;
+                const links = phoneLinks(r.phone, S.message(r.firstName, formatKm(dam), url));
+                return (
+                  <tr key={r.id}>
+                    <td className="strong">{r.firstName} {r.lastName}</td>
+                    <td className="r num">{formatKm(dam)} km</td>
+                    <td className="r share-acts">
+                      <a className="b b-line" href={`/coureur/${r.id}`} target="_blank" rel="noopener">{S.open}</a>
+                      {links ? <a className="b" href={links.whatsapp} target="_blank" rel="noopener">{S.send}</a> : <span className="muted">{S.noPhone}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      ))}
+    </>
+  );
+}

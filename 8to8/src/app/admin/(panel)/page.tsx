@@ -34,6 +34,7 @@ export default async function Teams({ searchParams }: { searchParams: FlashParam
           );
         })}
       </ul>
+      <p><Link className="b b-line" href="/admin/import">{fr.importer.title}</Link></p>
       <h2>{T.newTeam}</h2>
       <TeamForm nextTreadmill={active.reduce((n, t) => Math.max(n, t.treadmill), 0) + 1} usedColors={active.map((t) => t.color)} />
     </>

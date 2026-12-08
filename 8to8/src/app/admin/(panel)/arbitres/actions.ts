@@ -93,3 +93,30 @@ export async function deleteReferee(form: FormData) {
   await getStore().remove('referee', str(form, 'id'));
   ok();
 }
+
+/**
+ * Nouveaux codes pour tous les arbitres actifs, d'un coup, pour imprimer leurs cartes. Les codes voyagent
+ * dans un cookie de dix minutes réservé à cette page ; seules leurs empreintes sont gardées en base.
+ */
+export async function printAllCards(form: FormData) {
+  await requireRole('admin');
+  if (str(form, 'confirm') !== '1') err(A.cards.confirmNeeded);
+  const store = getStore();
+  const data = await store.load();
+  const active = data.referees.filter((r) => r.active);
+  if (active.length === 0) err(A.cards.none);
+  let pool = data.referees.filter((r) => !r.active);
+  const issued: [string, string][] = [];
+  for (const r of active) {
+    const { code, codeHash } = freshCode(pool);
+    const next = { ...r, codeHash, gen: r.gen + 1 };
+    pool = [...pool, next];
+    await store.saveReferee(next);
+    issued.push([r.id, code]);
+  }
+  (await cookies()).set('e8_cards', issued.map(([id, c]) => `${id}:${c}`).join(','), {
+    httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/admin/arbitres', maxAge: 600,
+  });
+  revalidatePath('/admin', 'layout');
+  redirect('/admin/arbitres/cartes');
+}

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { fr } from '@/core/fr';
 import { getStore } from '@/core/store';
@@ -19,6 +20,7 @@ export default async function Arbitres({ searchParams }: { searchParams: Promise
       <h1>{fr.admin.nav.referees}</h1>
       <p className="muted">{A.intro}</p>
       <Flash ok={q.ok} err={q.err} />
+      {referees.some((r) => r.active) && <p><Link className="b b-line" href="/admin/arbitres/cartes">{A.cards.open}</Link></p>}
 
       {shown && (
         <section className="card code-card" role="status">

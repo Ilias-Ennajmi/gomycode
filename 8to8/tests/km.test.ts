@@ -30,3 +30,13 @@ describe('affichage', () => {
     expect(formatPace(500, 0)).toBe('—');
   });
 });
+
+describe('formatMinutes', () => {
+  it('arrondit à la minute et passe aux heures après 59 min', async () => {
+    const { formatMinutes } = await import('@/core/km');
+    expect(formatMinutes(0)).toBe('0 min');
+    expect(formatMinutes(25 * 60_000 + 20_000)).toBe('25 min');
+    expect(formatMinutes(65 * 60_000)).toBe('1 h 05');
+    expect(formatMinutes(-5)).toBe('0 min');
+  });
+});

@@ -18,6 +18,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Link href="/dashboard/arbitres">{D.refs.nav}</Link>
         <Link href="/dashboard/journal">{D.nav.journal}</Link>
         <Link href="/dashboard/resultats">{D.nav.results}</Link>
+        <Link href="/dashboard/feuilles">{fr.paper.nav}</Link>
+        <Link href="/dashboard/coureurs">{fr.share.runnersNav}</Link>
+        <Link href="/dashboard/synthese">{fr.share.summaryNav}</Link>
         <span className="muted">{D.nav.exports} :</span>
         {(['teams', 'runners', 'stints', 'readings'] as const).map((k) => (
           <a key={k} href={`/dashboard/export/${k}`}>{D.export[k]}</a>

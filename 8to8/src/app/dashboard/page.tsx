@@ -2,6 +2,7 @@ import { fr } from '@/core/fr';
 import { formatDuration, formatKm, formatPace } from '@/core/km';
 import { Flash, type FlashParams } from '../admin/Flash';
 import { addAdjustment } from './actions';
+import { Alarm } from './Alarm';
 import { AutoRefresh } from './AutoRefresh';
 import { Balance } from './Balance';
 import { loadDashboard } from './data';
@@ -28,6 +29,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
       <AutoRefresh ms={5000} every={15_000} />
       <h1>{D.title}</h1>
       <Flash {...flash} />
+      <Alarm items={d.alarms} />
 
       <div className="tiles">
         <div className="tile" data-status={race.status}>

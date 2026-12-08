@@ -8,9 +8,11 @@ import { createQueue, type Queue, type SendResult } from '@/client/queue';
 import { useNow } from '@/client/usePoll';
 import { fr } from '@/core/fr';
 import { checkReading } from '@/core/guards';
-import { formatDuration, formatKm, parseKm } from '@/core/km';
+import { formatDuration, formatKm, formatMinutes, parseKm } from '@/core/km';
 import { computeRace, type EffectiveAction, type TeamRace } from '@/core/race';
 import { currentRound, roundAt, ROUND_EARLY_MS } from '@/core/rounds';
+import { pickHints, type PickHint } from '@/core/stats';
+import { phoneLinks } from '@/core/phone';
 import { formatClock, withClockTime } from '@/core/time';
 import type { Action, ActionPayload, Id, NewAction, RaceData, Runner, Team } from '@/core/types';
 import { Avatar, inkOn } from '../Avatar';
@@ -297,6 +299,8 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       .map((a, i) => ({ ...a, seq: 1e12 + i, receivedAt: a.at, actor: 'referee', refereeId: data.me?.id ?? null }) as Action);
     return computeRace(data.settings, data.teams, [...data.actions, ...local], now);
   }, [data, pending, sent, now]);
+  // Temps couru par chacun et coureur suggéré, pour choisir le prochain sans déséquilibrer l'équipe.
+  const hints = (teamId: Id): Map<Id, PickHint> | null => (data && race ? pickHints(data.settings, race, data.runners, teamId, now) : null);
 
   // Ce qui réclame une saisie : le tour de contrôle en cours, ou une relance de l'organisateur.
   const calls = useMemo(() => {
@@ -544,14 +548,16 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                 <SheetHead title={sheet.purpose === 'first' ? T.whoFirst : T.whoNext} onClose={() => setSheet(null)} />
                 <div className="runner-grid">
                   {runnersOf(sheet.teamId).map((r) => {
+                    const hint = hints(sheet.teamId)?.get(r.id);
                     const isCurrent = r.id === race.teams[sheet.teamId].currentRunnerId;
                     return (
-                      <button key={r.id} className="runner-pick" disabled={isCurrent} onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: r.id, purpose: sheet.purpose })}>
+                      <button key={r.id} className="runner-pick" data-suggested={hint?.suggested || undefined} disabled={isCurrent} onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: r.id, purpose: sheet.purpose })}>
                         <Avatar photoId={r.photoId} firstName={r.firstName} lastName={r.lastName} color={teamColor(teams, sheet.teamId)} size={72} />
                         <strong>{r.firstName}</strong>
                         <span>{r.lastName}</span>
                         {r.bib && <em className="num">{r.bib}</em>}
                         {isCurrent && <small>{T.onTreadmill}</small>}
+                        {hint && <PickInfo hint={hint} current={isCurrent} />}
                       </button>
                     );
                   })}
@@ -675,13 +681,15 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                 <SheetHead title={T.planTitle} onClose={() => setSheet(null)} />
                 <div className="runner-grid">
                   {runnersOf(sheet.teamId).map((r) => {
+                    const hint = hints(sheet.teamId)?.get(r.id);
                     const isCurrent = r.id === race.teams[sheet.teamId].currentRunnerId;
                     return (
-                      <button key={r.id} className="runner-pick" disabled={isCurrent} onClick={() => { plan(sheet.teamId, r.id); setSheet(null); }}>
+                      <button key={r.id} className="runner-pick" data-suggested={hint?.suggested || undefined} disabled={isCurrent} onClick={() => { plan(sheet.teamId, r.id); setSheet(null); }}>
                         <Avatar photoId={r.photoId} firstName={r.firstName} lastName={r.lastName} color={teamColor(teams, sheet.teamId)} size={72} />
                         <strong>{r.firstName}</strong>
                         <span>{r.lastName}</span>
                         {isCurrent && <small>{T.onTreadmill}</small>}
+                        {hint && <PickInfo hint={hint} current={isCurrent} />}
                       </button>
                     );
                   })}
@@ -802,6 +810,7 @@ function TeamPanel(p: {
           {!first && !p.afterEnd && (
             <button className="btn btn-ghost" onClick={p.onPlan}>{p.planned ? T.planChange(p.planned.firstName) : T.planButton}</button>
           )}
+          {!first && !p.afterEnd && p.planned && <CallNext runner={p.planned} team={team} />}
           {!first && !p.afterEnd && p.planned && <button className="btn btn-ghost" onClick={p.onSwitch}>{T.switchOther}</button>}
           {!first && <button className="btn btn-ghost" onClick={p.onPause}>{R.paused ? T.resumeTeam : T.pauseTeam}</button>}
           <button className="btn btn-ghost" onClick={p.onHistory}>{T.history}</button>
@@ -850,5 +859,45 @@ function History(p: {
         );
       })}
     </ul>
+  );
+}
+
+/** Sous le nom du coureur : son temps couru, ce qui lui manque, depuis quand il récupère. */
+function PickInfo({ hint, current }: { hint: PickHint; current: boolean }) {
+  const P = T.pick;
+  return (
+    <span className="pick-info" data-state={hint.state}>
+      {hint.suggested && <b className="pick-suggest">{P.suggested}</b>}
+      <span>{hint.state === 'notRun' ? P.notRun : P.ran(formatMinutes(hint.runMs))}</span>
+      {hint.state !== 'ok' && hint.minMs > hint.runMs && <span>{P.missing(formatMinutes(hint.minMs - hint.runMs))}</span>}
+      {hint.state === 'ok' && <span>{P.ok}</span>}
+      {!current && hint.restMs !== null && <span>{P.rest(formatMinutes(hint.restMs))}</span>}
+    </span>
+  );
+}
+
+/**
+ * Prévenir le prochain coureur, par WhatsApp ou par appel. Le numéro est demandé au serveur à ce moment-là,
+ * et seulement gardé en mémoire le temps que la carte est à l'écran.
+ */
+function CallNext({ runner, team }: { runner: Runner; team: Team }) {
+  const [phone, setPhone] = useState<string | null | 'none'>(null);
+  useEffect(() => {
+    let alive = true;
+    setPhone(null);
+    fetch(`/api/referee/phone?runner=${encodeURIComponent(runner.id)}`, { cache: 'no-store' })
+      .then(async (res) => (res.ok ? ((await res.json()) as { phone: string }).phone : 'none'))
+      .catch(() => null)
+      .then((v) => alive && setPhone(v));
+    return () => { alive = false; };
+  }, [runner.id]);
+  if (phone === null || phone === 'none') return null;
+  const links = phoneLinks(phone, T.call.message(runner.firstName, team.treadmill, team.name));
+  if (!links) return null;
+  return (
+    <div className="call-next">
+      <a className="btn btn-ghost" href={links.whatsapp} target="_blank" rel="noreferrer">{T.call.whatsapp(runner.firstName)}</a>
+      <a className="btn btn-ghost" href={links.tel}>{T.call.phone}</a>
+    </div>
   );
 }

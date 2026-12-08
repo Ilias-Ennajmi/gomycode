@@ -7,7 +7,9 @@ import { fr } from '@/core/fr';
 import { requireRole } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Id, Media } from '@/core/types';
+import { planImport } from '@/core/importer';
 import { validateRunner, validateSettings, validateTeam } from '@/core/validate';
+import { TEAM_COLORS } from './colors';
 
 const E = fr.admin;
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -164,4 +166,21 @@ export async function deleteMedia(form: FormData) {
   await requireRole('admin');
   await getStore().remove('media', str(form, 'id'));
   back('/admin/medias', 'ok', E.saved);
+}
+
+/** Import d'un tableur : tout est revérifié ici contre la base à jour. Une seule erreur, et rien n'est écrit. */
+export async function importRoster(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const data = await store.load();
+  const text = String(form.get('text') ?? '').slice(0, 200_000);
+  const plan = planImport(text, data, randomUUID, TEAM_COLORS);
+  if (plan.issues.length > 0) {
+    const i = plan.issues[0];
+    back('/admin/import', 'err', `${i.line ? `${fr.importer.line} ${i.line} : ` : ''}${i.message}`);
+  }
+  if (plan.teams.length + plan.runners.length === 0) back('/admin/import', 'err', fr.importer.nothing);
+  for (const t of plan.teams) await store.saveTeam(t);
+  for (const r of plan.runners) await store.saveRunner(r);
+  back('/admin', 'ok', fr.importer.done(plan.counts.newRunners, plan.counts.updatedRunners, plan.counts.newTeams));
 }

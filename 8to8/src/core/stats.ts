@@ -349,3 +349,53 @@ export function hourBoards(race: Race, teams: Team[], now: number): { current: H
   const current = now < race.endAt && elapsed >= 0 ? board(Math.min(count - 1, Math.floor(elapsed / HOUR))) : null;
   return { current, done, wins };
 }
+
+export type PickHint = {
+  runMs: number;
+  minMs: number;
+  /** « notRun » : pas encore couru. « short » : sous son temps minimum. « ok » : minimum atteint. */
+  state: 'notRun' | 'short' | 'ok';
+  /** Depuis quand il est descendu du tapis. `null` : jamais couru, ou sur le tapis. */
+  restMs: number | null;
+  suggested: boolean;
+};
+
+/** Repos en dessous duquel on ne propose pas un coureur, s'il y a mieux. */
+export const MIN_REST_MS = 10 * 60_000;
+
+/**
+ * Aide au choix du prochain coureur, pour l'arbitre : temps couru par chacun et une suggestion, celui qui
+ * a le moins couru parmi ceux qui ne sont pas sur le tapis, en laissant souffler qui vient de descendre.
+ */
+export function pickHints(settings: Settings, race: Race, runners: Runner[], teamId: Id, now: number): Map<Id, PickHint> | null {
+  const T = race.teams[teamId];
+  if (!T || race.startedAt === null) return null;
+  const list = runners.filter((r) => r.teamId === teamId && !r.archived).sort((a, b) => a.sort - b.sort);
+  const minMs = minRunMs(settings, list.length);
+  const run = new Map<Id, { runMs: number; stints: number; lastEnd: number | null }>();
+  for (const r of list) run.set(r.id, { runMs: 0, stints: 0, lastEnd: null });
+  for (const s of T.stints) {
+    const x = run.get(s.runnerId);
+    if (!x) continue;
+    x.runMs += s.runMs;
+    x.stints += 1;
+    if (s.endAt !== null) x.lastEnd = Math.max(x.lastEnd ?? 0, s.endAt);
+  }
+  const out = new Map<Id, PickHint>();
+  for (const r of list) {
+    const x = run.get(r.id)!;
+    const onNow = r.id === T.currentRunnerId;
+    out.set(r.id, {
+      runMs: x.runMs, minMs,
+      state: x.stints === 0 ? 'notRun' : x.runMs < minMs ? 'short' : 'ok',
+      restMs: onNow || x.lastEnd === null ? null : Math.max(0, now - x.lastEnd),
+      suggested: false,
+    });
+  }
+  const candidates = list.filter((r) => r.id !== T.currentRunnerId);
+  const rested = candidates.filter((r) => { const h = out.get(r.id)!; return h.restMs === null || h.restMs >= MIN_REST_MS; });
+  const pool = rested.length > 0 ? rested : candidates;
+  const best = [...pool].sort((a, b) => out.get(a.id)!.runMs - out.get(b.id)!.runMs || a.sort - b.sort)[0];
+  if (best) out.get(best.id)!.suggested = true;
+  return out;
+}

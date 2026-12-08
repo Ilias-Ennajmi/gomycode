@@ -1,0 +1,40 @@
+/* Feuilles de secours : une page A4 portrait par équipe, lisible en noir et blanc. */
+.paper-tools { margin-bottom: 16px; }
+.paper-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.paper-pick a[aria-current] { background: var(--navy); color: #fff; }
+
+.sheet {
+  background: #fff; color: #000; width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 10mm 11mm;
+  margin: 0 auto 16px; box-shadow: 0 1px 6px rgba(0, 0, 60, 0.15); font-size: 9pt; line-height: 1.25;
+  display: flex; flex-direction: column;
+}
+.sheet-head { display: flex; justify-content: space-between; gap: 6mm; border-left: 3mm solid var(--team); padding-left: 3mm; }
+.sheet-kicker { margin: 0; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.05em; color: #333; }
+.sheet h2 { margin: 1mm 0 0; font-size: 18pt; line-height: 1.1; }
+.sheet-no { display: inline-block; border: 0.5mm solid #000; padding: 0 2mm; margin-right: 1mm; }
+.sheet dl { margin: 0; display: grid; gap: 1mm; text-align: right; font-size: 9pt; }
+.sheet dt { display: inline; font-weight: 700; }
+.sheet dt::after { content: ' : '; }
+.sheet dd { display: inline; margin: 0; }
+.sheet-runners { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1mm 3mm; margin: 3mm 0 2mm; padding: 2mm 0; border-top: 0.3mm solid #000; border-bottom: 0.3mm solid #000; }
+.sheet-runners b { display: inline-block; min-width: 9mm; }
+.sheet-how { margin: 0 0 2mm; font-size: 8.5pt; }
+.sheet h3 { margin: 1.5mm 0 1mm; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.04em; }
+.sheet-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; }
+.sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sheet-table th { font-size: 7.5pt; font-weight: 700; text-align: left; padding: 0.6mm 1mm; border: 0.3mm solid #000; background: #e8e8ee; }
+.sheet-table td { height: 5.4mm; border: 0.3mm solid #000; padding: 0 1mm; }
+.sheet-table th:nth-child(1), .sheet-table td:nth-child(1) { width: 13mm; }
+.sheet-table th:nth-child(5), .sheet-table td:nth-child(5) { width: 11mm; }
+.sheet-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sheet-note { margin: 1mm 0 0; font-size: 7.5pt; color: #333; }
+.sheet-foot { margin-top: auto; padding-top: 3mm; display: flex; flex-wrap: wrap; gap: 2mm 8mm; font-size: 9pt; }
+.sheet-more { flex-basis: 100%; font-size: 7.5pt; color: #333; }
+
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  .sheet { margin: 0; box-shadow: none; height: 297mm; break-after: page; overflow: hidden; }
+  .sheet:last-child { break-after: auto; }
+  .adm-main { padding: 0 !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
