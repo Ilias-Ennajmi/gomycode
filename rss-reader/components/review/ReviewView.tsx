@@ -178,7 +178,7 @@ export function ReviewView() {
         </div>
 
         {current && (
-          <div className="sticky bottom-0 -mx-5 mt-6 border-t bg-background/95 px-5 pb-safe pt-3 backdrop-blur">
+          <div className="sticky bottom-0 -mx-5 mt-6 border-t bg-background px-5 pb-safe pt-3">
             <p className="mb-2 text-center text-xs text-muted-foreground">
               {t("Did it stick? It comes back…")}
             </p>

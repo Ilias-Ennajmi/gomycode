@@ -774,7 +774,7 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
                     </div>
                   )}
                   {showSeparator && (
-                    <div className="sticky top-0 z-10 border-b bg-background/90 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur">
+                    <div className="sticky top-0 z-10 border-b bg-background px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       {dateLabel}
                     </div>
                   )}

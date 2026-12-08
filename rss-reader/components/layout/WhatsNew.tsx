@@ -7,10 +7,14 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 
 // Bump the version when there's something new to say; the sheet shows once per version.
-export const WHATS_NEW_VERSION = "2026.12.09";
+export const WHATS_NEW_VERSION = "2026.12.10";
 const SEEN_KEY = "whats-new-seen";
 
 export const WHATS_NEW: { title: string; text: string }[] = [
+  {
+    title: "Settings you can search and fold",
+    text: "Settings has a search box now, and every section folds away by tapping its name. The bars over your lists are solid instead of blurred, which scrolls smoother on phones.",
+  },
   {
     title: "A faster start",
     text: "Opening Reader asks for less, and the sources list no longer scans every article each time. Marking something read or saving it answers instantly instead of waiting for the connection.",

@@ -17,6 +17,7 @@ import { X } from "lucide-react";
 import { ReaderStateProvider, useReaderState } from "@/lib/hooks/useReaderState";
 import { useBackToClose } from "@/lib/hooks/useHistorySync";
 import { AppUpdateBanner } from "@/components/layout/AppUpdateBanner";
+import { SwipeHint } from "@/components/layout/SwipeHint";
 import { NotificationPrompt } from "@/components/layout/NotificationPrompt";
 import { OfflineSupport } from "@/components/layout/OfflineSupport";
 import { ChromeCollapse } from "@/components/layout/ChromeCollapse";
@@ -372,6 +373,7 @@ function AppShellInner() {
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
       <AppUpdateBanner />
+      <SwipeHint />
       <OfflineSupport />
       <ChromeCollapse className={cn("md:hidden", hideTopBarOnPhone && "hidden")}>
         <TopBar

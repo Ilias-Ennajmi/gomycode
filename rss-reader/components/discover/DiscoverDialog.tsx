@@ -309,7 +309,7 @@ export function DiscoverDialog({ open, onOpenChange, initialKind = "all" }: Disc
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-fade-in" />
         <DialogPrimitive.Content
           className={cn(
             "fixed inset-0 z-50 flex flex-col bg-background shadow-2xl data-[state=open]:animate-fade-in",
@@ -463,7 +463,7 @@ export function DiscoverDialog({ open, onOpenChange, initialKind = "all" }: Disc
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-safe sm:px-6"
             >
               {!searching && (
-                <div className="sticky top-0 z-10 -mx-4 flex gap-1.5 overflow-x-auto border-b bg-background/95 px-4 py-2 backdrop-blur scrollbar-none sm:hidden">
+                <div className="sticky top-0 z-10 -mx-4 flex gap-1.5 overflow-x-auto border-b bg-background px-4 py-2 scrollbar-none sm:hidden">
                   {sections.map((s) => (
                     <button
                       key={s.id}

@@ -206,7 +206,7 @@ export function NowPlayingSheet() {
         <header
           className={cn(
             "sticky top-0 z-20 pt-safe transition-colors duration-200",
-            compact && "border-b bg-background/90 backdrop-blur"
+            compact && "border-b bg-background"
           )}
         >
           <div className="mx-auto flex h-14 max-w-xl items-center gap-1 px-2">

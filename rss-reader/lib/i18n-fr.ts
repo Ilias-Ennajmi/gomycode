@@ -1223,6 +1223,12 @@ export const FR: Record<string, string> = {
   "Tomorrow morning": "Demain matin",
   "This weekend": "Ce week-end",
   "Next week": "La semaine prochaine",
+  "Tip: hold a card for quick actions": "Astuce : maintenez une carte pour des actions rapides",
+  "Prefer swiping cards? Choose what a swipe does in Settings → Personalise.":
+    "Vous préférez balayer les cartes ? Choisissez l’effet du balayage dans Réglages → Personnaliser.",
+  "Search settings": "Rechercher dans les réglages",
+  "No setting matches": "Aucun réglage ne correspond",
+  "Open settings": "Ouvrir les réglages",
   "Mark everything above as read": "Marquer tout ce qui est au-dessus comme lu",
   "Nothing unread above": "Rien de non lu au-dessus",
   "marked read": "marqués comme lus",

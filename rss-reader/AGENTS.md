@@ -527,6 +527,16 @@ undoing the flip if it fails. Measured and not fixed: the hourly video/transcrip
 queries average 2–3.4 s (a partial index must be checked against the real parameterised
 plan first) and the topic rebuild deletes and re-reads embeddings each refresh.
 
+**Settings** (`SettingsPanel.tsx`). `Section` folds (the closed titles are the local
+`settings-closed` pref) and, while the search box has text, `Row`, `Switch` and `SwipeChoice`
+return nothing unless their label or hint matches (`SettingsQuery` context, `matches`); a
+section whose own name matches shows everything, and one with no row left hides itself with
+a `:has([data-setting])` rule. New rows go through those three components (or carry
+`data-setting`) so search finds them. `SwipeHint` (AppShell) shows its one-time tip 30 s
+after opening on a phone, never in automated browsers (`navigator.webdriver`), and only
+while swipes are off. Blur is kept only on small floating pills; full-width bars and dialog
+overlays are solid, so don't add `backdrop-blur` to anything that sits over a scrolling list.
+
 **Loaded on demand.** `lib/i18n-fr.ts` (the French strings) is imported dynamically by
 `lib/i18n.tsx` when the locale is French; `tr()` and `t()` answer in English until it has
 arrived, and `LocaleProvider` redraws when it does. Tests import the table from
@@ -699,6 +709,10 @@ Built in this order (see `git log -- rss-reader`):
     reading the whole table on every open, lists stop reading embeddings and transcripts they
     never send, closed dialogs no longer fetch their data at start, the unused Geist fonts are
     gone, and read/save taps change the card at once.
+
+34. Polish: bars that sit over scrolling lists are solid instead of blurred (a per-frame GPU cost
+    on mid-range phones), Settings sections fold and the page has a search box, and a phone
+    is told once that swipes can be set up.
 
 ## Open ideas (not built yet)
 

@@ -207,7 +207,7 @@ export function AskView() {
           event.preventDefault();
           void ask(draft);
         }}
-        className="border-t bg-background/95 px-4 pb-safe pt-3 backdrop-blur"
+        className="border-t bg-background px-4 pb-safe pt-3"
       >
         <div className="mx-auto flex max-w-2xl items-end gap-2 pb-3">
           <textarea
