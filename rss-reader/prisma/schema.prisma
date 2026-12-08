@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["omitApi"]
 }
 
 datasource db {
@@ -148,6 +149,7 @@ model Article {
   @@index([isRead])
   @@index([isSaved])
   @@index([publishedAt])
+  @@index([feedId, publishedAt(sort: Desc)])
   @@index([topicId])
   @@index([snoozedUntil])
   @@index([isShort])

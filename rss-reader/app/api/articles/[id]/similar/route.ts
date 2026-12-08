@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cosine } from "@/lib/ai";
-import { ARTICLE_FEED_INCLUDE, notSnoozed, serializeArticle } from "@/lib/articles";
+import {
+  ARTICLE_FEED_INCLUDE,
+  ARTICLE_RANKING_OMIT,
+  notSnoozed,
+  serializeArticle,
+} from "@/lib/articles";
 import { getFilterRules, hiddenArticleClauses } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +41,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
     orderBy: { publishedAt: "desc" },
     take: 600,
     include: ARTICLE_FEED_INCLUDE,
+    omit: ARTICLE_RANKING_OMIT,
   });
   const scored = candidates
     .map((candidate) => ({ candidate, score: cosine(article.embedding, candidate.embedding) }))

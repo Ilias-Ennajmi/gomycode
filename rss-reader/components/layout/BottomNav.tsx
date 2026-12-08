@@ -68,7 +68,7 @@ export function BottomNav({ className }: { className?: string }) {
     <nav
       aria-label={t("Sections")}
       className={cn(
-        "relative shrink-0 border-t bg-background/95 pb-safe backdrop-blur md:hidden",
+        "relative shrink-0 border-t bg-background pb-safe md:hidden",
         mobilePane === "reader" && "hidden",
         className
       )}

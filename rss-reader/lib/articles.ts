@@ -15,6 +15,26 @@ export const ARTICLE_FEED_INCLUDE = {
   _count: { select: { highlights: true } },
 } as const;
 
+/**
+ * Columns a list never sends (serializeArticle drops them anyway), so the database doesn't
+ * read them either: an embedding is ~1 kB per row and a transcript ~19 kB. `fullContent`
+ * stays: the reading time on a card is counted from it.
+ */
+export const ARTICLE_LIST_OMIT = {
+  embedding: true,
+  transcript: true,
+  keyMoments: true,
+  chapters: true,
+  translations: true,
+} as const;
+/** The same for For You, which ranks by the embedding before it sends anything. */
+export const ARTICLE_RANKING_OMIT = {
+  transcript: true,
+  keyMoments: true,
+  chapters: true,
+  translations: true,
+} as const;
+
 const WORDS_PER_MINUTE = 220;
 
 /** Minutes to read, from the full page when it was fetched, else the feed's text. */

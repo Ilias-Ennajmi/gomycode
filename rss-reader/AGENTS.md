@@ -512,6 +512,31 @@ columns (styles only on existing nodes) when `reader-prefs.mode === "pages"`, ch
 `ReaderMenu` (⋯); `StarterPacks` + `POST /api/feeds/batch` follow a category's catalogue
 bundle on first run and from Settings.
 
+**What the app asks for when it opens** (`e2e/perf.spec.ts` guards it). Ten API calls on a
+plain open, measured. Dialogs that fetch their own data (Discover, News sources, the sources
+manager) are mounted only after their first opening (`useOpenedOnce` in `AppShell`), so
+their catalogue (62 kB), front page and quiet-source check wait until needed; add a new
+data-fetching dialog the same way. Lists use Prisma's `omit` (preview feature `omitApi`,
+`ARTICLE_LIST_OMIT` / `ARTICLE_RANKING_OMIT` in `lib/articles.ts`): embeddings are read only
+for For You and similar articles, transcripts never; `fullContent` stays because card reading
+times come from it. Per-source "last published" uses `lastPublishedByFeed`, which relies on
+the `(feedId, publishedAt DESC)` index: never go back to `groupBy` + `max` on `Article`
+(a full scan, 560 ms at 20,000 rows; the Postgres log showed 2.9 s on average). Taps on read
+and save flip the card in the SWR cache first (`patchCards`) and settle with the server after,
+undoing the flip if it fails. Measured and not fixed: the hourly video/transcript queue
+queries average 2–3.4 s (a partial index must be checked against the real parameterised
+plan first) and the topic rebuild deletes and re-reads embeddings each refresh.
+
+**Settings** (`SettingsPanel.tsx`). `Section` folds (the closed titles are the local
+`settings-closed` pref) and, while the search box has text, `Row`, `Switch` and `SwipeChoice`
+return nothing unless their label or hint matches (`SettingsQuery` context, `matches`); a
+section whose own name matches shows everything, and one with no row left hides itself with
+a `:has([data-setting])` rule. New rows go through those three components (or carry
+`data-setting`) so search finds them. `SwipeHint` (AppShell) shows its one-time tip 30 s
+after opening on a phone, never in automated browsers (`navigator.webdriver`), and only
+while swipes are off. Blur is kept only on small floating pills; full-width bars and dialog
+overlays are solid, so don't add `backdrop-blur` to anything that sits over a scrolling list.
+
 **Loaded on demand.** `lib/i18n-fr.ts` (the French strings) is imported dynamically by
 `lib/i18n.tsx` when the locale is French; `tr()` and `t()` answer in English until it has
 arrived, and `LocaleProvider` redraws when it does. Tests import the table from
@@ -679,6 +704,15 @@ Built in this order (see `git log -- rss-reader`):
     spec opens Settings, Discover, News, makes a highlight and replays an offline change.
 32. Reading ergonomics: the swipe actions are yours to choose, articles can be marked read as
     they scroll past (off by default), and a card's menu can mark everything above it read.
+
+33. Speed: the newest article per source comes from an index (`lib/feed-latest.ts`) instead of
+    reading the whole table on every open, lists stop reading embeddings and transcripts they
+    never send, closed dialogs no longer fetch their data at start, the unused Geist fonts are
+    gone, and read/save taps change the card at once.
+
+34. Polish: bars that sit over scrolling lists are solid instead of blurred (a per-frame GPU cost
+    on mid-range phones), Settings sections fold and the page has a search box, and a phone
+    is told once that swipes can be set up.
 
 ## Open ideas (not built yet)
 

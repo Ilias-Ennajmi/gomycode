@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ARTICLE_FEED_INCLUDE, notSnoozed, serializeArticle } from "@/lib/articles";
+import {
+  ARTICLE_FEED_INCLUDE,
+  ARTICLE_LIST_OMIT,
+  notSnoozed,
+  serializeArticle,
+} from "@/lib/articles";
 import { getFilterRules, hiddenArticleClauses } from "@/lib/filters";
 import { reportProblem } from "@/lib/errlog";
 
@@ -25,6 +30,7 @@ export async function GET() {
       orderBy: { publishedAt: "desc" },
       take: 6,
       include: ARTICLE_FEED_INCLUDE,
+      omit: ARTICLE_LIST_OMIT,
     });
     return NextResponse.json({ continue: started.map(serializeArticle) });
   } catch (error) {

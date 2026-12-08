@@ -335,7 +335,7 @@ function Shell({ children, onClose }: { children: React.ReactNode; onClose: () =
     <div
       role="region"
       aria-label={t("Listen to Later")}
-      className="relative shrink-0 border-t bg-background/95 pb-safe backdrop-blur"
+      className="relative shrink-0 border-t bg-background pb-safe"
     >
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-1.5 px-3">
         {children}

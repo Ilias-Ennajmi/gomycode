@@ -86,6 +86,8 @@ export function SettingsPanel({
   onImportOpml,
   onShowShortcuts,
 }: SettingsPanelProps) {
+  const [query, setQuery] = React.useState("");
+  const needle = query.trim().toLowerCase();
   const [whatsNew, setWhatsNew] = React.useState(false);
   const [features, setFeatures] = React.useState(false);
   const [system, setSystem] = React.useState(false);
@@ -159,352 +161,370 @@ export function SettingsPanel({
         <h1 className="tracking-tight text-2xl font-semibold">{t("Settings")}</h1>
       </div>
 
-      <div className="flex-1 space-y-6 overflow-y-auto px-4 py-5">
-        <Section title={t("Personalise")}>
-          <Row
-            icon={BarChart3}
-            label={t("Your reading")}
-            hint={t("Articles, time and highlights over the last 30 days")}
-            onClick={() => {
-              setView({ type: "stats", label: "Your reading" });
-              setMobilePane("list");
-            }}
-          />
-          <div className="px-4 py-3">
-            <p className="text-sm font-medium">{t("Language")}</p>
-            <div
-              role="radiogroup"
-              aria-label={t("Language")}
-              className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
-            >
-              {(["en", "fr"] as Locale[]).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={locale === id}
-                  onClick={() => setLocale(id)}
-                  className={cn(
-                    "rounded-md px-2 py-1.5 text-sm transition-colors",
-                    locale === id
-                      ? "bg-background font-medium text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {id === "en" ? t("English") : t("Français")}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="px-4 py-3">
-            <p className="text-sm font-medium">{t("Start on")}</p>
-            <div
-              role="radiogroup"
-              aria-label={t("Start on")}
-              className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
-            >
-              {START_VIEWS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={startView === id}
-                  onClick={() => setStartView(id)}
-                  className={cn(
-                    "rounded-md px-2 py-1.5 text-sm transition-colors",
-                    startView === id
-                      ? "bg-background font-medium text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {t(START_LABELS[id])}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="px-4 py-3">
-            <p className="flex items-baseline justify-between text-sm font-medium">
-              {t("Daily goal")}
-              <span className="text-xs font-normal text-muted-foreground">
-                {minutes} {t("min today")}
-              </span>
-            </p>
-            <div
-              role="radiogroup"
-              aria-label={t("Daily goal")}
-              className="mt-2 grid grid-cols-5 gap-1 rounded-lg bg-muted p-1"
-            >
-              {GOALS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={goal === value}
-                  onClick={() => setGoal(value)}
-                  className={cn(
-                    "rounded-md px-1 py-1.5 text-sm tabular-nums transition-colors",
-                    goal === value
-                      ? "bg-background font-medium text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {value}
-                  <span className="text-[10px]">m</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <Switch
-            label={t("Stories row")}
-            hint={t("Sources with something new, above the lists")}
-            on={personal.stories}
-            onChange={(on) => update({ stories: on })}
-          />
-          <Switch
-            label={t("Goal ring")}
-            hint={t("Today's minutes against your goal, on For You and Today")}
-            on={personal.ring}
-            onChange={(on) => update({ ring: on })}
-          />
-          <Switch
-            label={t("Briefing card")}
-            hint={t("Today's briefing at the top of For You")}
-            on={personal.briefingCard}
-            onChange={(on) => update({ briefingCard: on })}
-          />
-          <Switch
-            label={t("Compact density")}
-            hint={t("Tighter cards, more on screen")}
-            on={personal.density === "compact"}
-            onChange={(on) => update({ density: on ? "compact" : "comfortable" })}
-          />
-          <Switch
-            label={t("Haptics")}
-            hint={t("A tap you can feel on saves, swipes and goals")}
-            on={personal.haptics}
-            onChange={(on) => update({ haptics: on })}
-          />
-          <Switch
-            label={t("Swipe cards for Later and read")}
-            hint={t("Off: swiping sideways on a list moves to the next or previous tab")}
-            on={personal.listSwipe === "actions"}
-            onChange={(on) => update({ listSwipe: on ? "actions" : "tabs" })}
-          />
-          {personal.listSwipe === "actions" && (
-            <>
-              <SwipeChoice
-                label={t("Swipe right")}
-                value={personal.swipeRight}
-                onChange={(swipeRight) => update({ swipeRight })}
-              />
-              <SwipeChoice
-                label={t("Swipe left")}
-                value={personal.swipeLeft}
-                onChange={(swipeLeft) => update({ swipeLeft })}
-              />
-            </>
-          )}
-          <Switch
-            label={t("Mark read as you scroll")}
-            hint={t("Articles that scroll off the top of a list are marked read, with Undo")}
-            on={personal.markReadOnScroll}
-            onChange={(on) => update({ markReadOnScroll: on })}
-          />
-          <Switch
-            label={t("Skip sponsors")}
-            hint={t("Jump over sponsor reads in videos and episodes, with Undo")}
-            on={skipSponsors}
-            onChange={setSkipSponsors}
-          />
-          <Switch
-            label={t("Plain YouTube titles")}
-            hint={t("Clickbait-free titles written by the DeArrow community, when there is one")}
-            on={deArrow.data?.on ?? true}
-            onChange={(on) => void setDeArrow(on)}
-          />
-          <TabEditor personal={personal} update={update} categories={categories} />
-        </Section>
-
-        <Section title={t("Reading comfort")}>
-          <Switch
-            label={t("Bionic reading")}
-            hint={t("The start of each word in bold, to carry the eye")}
-            on={comfort.bionic}
-            onChange={(on) => updateComfort({ bionic: on })}
-          />
-          <Switch
-            label={t("Larger tap targets")}
-            hint={t("Bigger buttons and rows")}
-            on={comfort.bigTargets}
-            onChange={(on) => updateComfort({ bigTargets: on })}
-          />
-          <Switch
-            label={t("Dark after sunset")}
-            hint={t("Light by day, dark by night, by the clock (and your location when shared)")}
-            on={comfort.autoDark}
-            onChange={(on) => updateComfort({ autoDark: on })}
-          />
-          <p className="px-4 pb-3 pt-1 text-xs text-muted-foreground">
-            {t(
-              "Pages instead of a scroll, and the easy-to-read font, are in the reader: ⋯ and Aa."
-            )}
-          </p>
-        </Section>
-
-        <Section title={t("Sources")}>
-          <Row
-            icon={Compass}
-            label={t("Discover sources")}
-            hint={t("Browse by interest, search, or paste a link")}
-            onClick={() => onAddFeed()}
-          />
-          <Row
-            icon={Library}
-            label={t("Your sources")}
-            hint={
-              attention > 0
-                ? `${attention} ${attention === 1 ? "needs" : "need"} attention: not loading or no new posts`
-                : t("Rename, move, mute or unfollow")
-            }
-            warn={attention > 0}
-            onClick={() => onManageSources(attention > 0)}
-          />
-          <Row
-            icon={Sparkles}
-            label={t("Starter packs")}
-            hint={t("Follow a curated bundle for an interest in one tap")}
-            onClick={() => setPacksOpen(true)}
-          />
-          <Row icon={FolderCog} label={t("Categories")} onClick={onManageCategories} />
-          <Row
-            icon={SlidersHorizontal}
-            label={t("Content filters")}
-            hint={t("Hide, boost, alerts and auto-save")}
-            onClick={onContentFilters}
-          />
-        </Section>
-
-        <Section title={t("AI")}>
-          <AiStatusRow />
-        </Section>
-
-        <Section title={t("Appearance")}>
-          <div className="grid grid-cols-4 gap-2 p-2">
-            {THEMES.map(({ id, label, icon: Icon }) => {
-              const active = mounted && theme === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setTheme(id)}
-                  aria-pressed={active}
-                  className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-lg border py-3 text-xs font-medium",
-                    active
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-transparent text-muted-foreground hover:bg-accent"
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                  {t(label)}
-                </button>
-              );
-            })}
-          </div>
-          <div className="px-4 py-3">
-            <p className="text-sm font-medium">{t("Accent colour")}</p>
-            <div
-              role="radiogroup"
-              aria-label={t("Accent colour")}
-              className="mt-2 flex flex-wrap gap-2.5"
-            >
-              {ACCENTS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={accent === option.id}
-                  aria-label={t(option.label)}
-                  title={t(option.label)}
-                  onClick={() => setAccent(option.id)}
-                  className={cn(
-                    "h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition-transform",
-                    accent === option.id ? "scale-110 ring-2 ring-foreground" : "hover:scale-105"
-                  )}
-                  style={{ backgroundColor: option.swatch }}
-                />
-              ))}
-            </div>
-          </div>
-        </Section>
-
-        <Section title={t("Your data")}>
-          <Row icon={Upload} label={t("Import OPML")} onClick={onImportOpml} />
-          <Row
-            icon={Download}
-            label={t("Export OPML")}
-            onClick={() => window.open("/api/opml", "_blank")}
-          />
-          <Row
-            icon={Archive}
-            label={t("Download a backup")}
-            hint={t("Sources, highlights, saved articles and settings, as one file")}
-            onClick={() => window.open("/api/backup", "_blank")}
-          />
-          <Row
-            icon={ArchiveRestore}
-            label={t("Restore a backup")}
-            hint={t("Adds what's missing from a backup file; nothing is deleted")}
-            onClick={() => restoreInput.current?.click()}
-          />
-          <input
-            ref={restoreInput}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            aria-label={t("Backup file")}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void restore(file);
-            }}
-          />
-        </Section>
-
-        <Section title={t("Notifications")}>
-          <NotificationSettings />
-        </Section>
-
-        <Section title={t("App")}>
-          <AppRow />
-          <PasskeySettings />
-          <Row
-            icon={Cpu}
-            label={t("Under the hood")}
-            hint={t("Build, database, last refresh, errors")}
-            onClick={() => setSystem(true)}
-          />
-          <SystemSheet open={system} onOpenChange={setSystem} />
-        </Section>
-
-        <Section title={t("Help")}>
-          <Row
-            icon={Compass}
-            label={t("Everything Reader can do")}
-            hint={t("Every feature and where to find it")}
-            onClick={() => setFeatures(true)}
-          />
-          {features && <FeaturesSheet open onOpenChange={setFeatures} />}
-          <Row icon={Keyboard} label={t("Keyboard shortcuts")} onClick={onShowShortcuts} />
-          <Row icon={Sparkles} label={t("What's new")} onClick={() => setWhatsNew(true)} />
-          {packsOpen && <StarterPacks open onOpenChange={setPacksOpen} />}
-          <WhatsNew open={whatsNew} onOpenChange={setWhatsNew} />
-        </Section>
-
-        <Section>
-          <Row icon={LogOut} label={t("Sign out")} destructive onClick={signOut} />
-        </Section>
+      <div className="border-b px-4 py-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t("Search settings")}
+          aria-label={t("Search settings")}
+          className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
       </div>
+
+      <SettingsQuery.Provider value={needle}>
+        <div className="group/list flex-1 space-y-6 overflow-y-auto px-4 py-5">
+          {needle && (
+            <p className="px-1 text-sm text-muted-foreground group-has-[[data-setting]]/list:hidden">
+              {t("No setting matches")}
+            </p>
+          )}
+          <Section title={t("Personalise")}>
+            <Row
+              icon={BarChart3}
+              label={t("Your reading")}
+              hint={t("Articles, time and highlights over the last 30 days")}
+              onClick={() => {
+                setView({ type: "stats", label: "Your reading" });
+                setMobilePane("list");
+              }}
+            />
+            <div className="px-4 py-3">
+              <p className="text-sm font-medium">{t("Language")}</p>
+              <div
+                role="radiogroup"
+                aria-label={t("Language")}
+                className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+              >
+                {(["en", "fr"] as Locale[]).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={locale === id}
+                    onClick={() => setLocale(id)}
+                    className={cn(
+                      "rounded-md px-2 py-1.5 text-sm transition-colors",
+                      locale === id
+                        ? "bg-background font-medium text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {id === "en" ? t("English") : t("Français")}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <p className="text-sm font-medium">{t("Start on")}</p>
+              <div
+                role="radiogroup"
+                aria-label={t("Start on")}
+                className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
+              >
+                {START_VIEWS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={startView === id}
+                    onClick={() => setStartView(id)}
+                    className={cn(
+                      "rounded-md px-2 py-1.5 text-sm transition-colors",
+                      startView === id
+                        ? "bg-background font-medium text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {t(START_LABELS[id])}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <p className="flex items-baseline justify-between text-sm font-medium">
+                {t("Daily goal")}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {minutes} {t("min today")}
+                </span>
+              </p>
+              <div
+                role="radiogroup"
+                aria-label={t("Daily goal")}
+                className="mt-2 grid grid-cols-5 gap-1 rounded-lg bg-muted p-1"
+              >
+                {GOALS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={goal === value}
+                    onClick={() => setGoal(value)}
+                    className={cn(
+                      "rounded-md px-1 py-1.5 text-sm tabular-nums transition-colors",
+                      goal === value
+                        ? "bg-background font-medium text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {value}
+                    <span className="text-[10px]">m</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Switch
+              label={t("Stories row")}
+              hint={t("Sources with something new, above the lists")}
+              on={personal.stories}
+              onChange={(on) => update({ stories: on })}
+            />
+            <Switch
+              label={t("Goal ring")}
+              hint={t("Today's minutes against your goal, on For You and Today")}
+              on={personal.ring}
+              onChange={(on) => update({ ring: on })}
+            />
+            <Switch
+              label={t("Briefing card")}
+              hint={t("Today's briefing at the top of For You")}
+              on={personal.briefingCard}
+              onChange={(on) => update({ briefingCard: on })}
+            />
+            <Switch
+              label={t("Compact density")}
+              hint={t("Tighter cards, more on screen")}
+              on={personal.density === "compact"}
+              onChange={(on) => update({ density: on ? "compact" : "comfortable" })}
+            />
+            <Switch
+              label={t("Haptics")}
+              hint={t("A tap you can feel on saves, swipes and goals")}
+              on={personal.haptics}
+              onChange={(on) => update({ haptics: on })}
+            />
+            <Switch
+              label={t("Swipe cards for Later and read")}
+              hint={t("Off: swiping sideways on a list moves to the next or previous tab")}
+              on={personal.listSwipe === "actions"}
+              onChange={(on) => update({ listSwipe: on ? "actions" : "tabs" })}
+            />
+            {personal.listSwipe === "actions" && (
+              <>
+                <SwipeChoice
+                  label={t("Swipe right")}
+                  value={personal.swipeRight}
+                  onChange={(swipeRight) => update({ swipeRight })}
+                />
+                <SwipeChoice
+                  label={t("Swipe left")}
+                  value={personal.swipeLeft}
+                  onChange={(swipeLeft) => update({ swipeLeft })}
+                />
+              </>
+            )}
+            <Switch
+              label={t("Mark read as you scroll")}
+              hint={t("Articles that scroll off the top of a list are marked read, with Undo")}
+              on={personal.markReadOnScroll}
+              onChange={(on) => update({ markReadOnScroll: on })}
+            />
+            <Switch
+              label={t("Skip sponsors")}
+              hint={t("Jump over sponsor reads in videos and episodes, with Undo")}
+              on={skipSponsors}
+              onChange={setSkipSponsors}
+            />
+            <Switch
+              label={t("Plain YouTube titles")}
+              hint={t("Clickbait-free titles written by the DeArrow community, when there is one")}
+              on={deArrow.data?.on ?? true}
+              onChange={(on) => void setDeArrow(on)}
+            />
+            <TabEditor personal={personal} update={update} categories={categories} />
+          </Section>
+
+          <Section title={t("Reading comfort")}>
+            <Switch
+              label={t("Bionic reading")}
+              hint={t("The start of each word in bold, to carry the eye")}
+              on={comfort.bionic}
+              onChange={(on) => updateComfort({ bionic: on })}
+            />
+            <Switch
+              label={t("Larger tap targets")}
+              hint={t("Bigger buttons and rows")}
+              on={comfort.bigTargets}
+              onChange={(on) => updateComfort({ bigTargets: on })}
+            />
+            <Switch
+              label={t("Dark after sunset")}
+              hint={t("Light by day, dark by night, by the clock (and your location when shared)")}
+              on={comfort.autoDark}
+              onChange={(on) => updateComfort({ autoDark: on })}
+            />
+            <p className="px-4 pb-3 pt-1 text-xs text-muted-foreground">
+              {t(
+                "Pages instead of a scroll, and the easy-to-read font, are in the reader: ⋯ and Aa."
+              )}
+            </p>
+          </Section>
+
+          <Section title={t("Sources")}>
+            <Row
+              icon={Compass}
+              label={t("Discover sources")}
+              hint={t("Browse by interest, search, or paste a link")}
+              onClick={() => onAddFeed()}
+            />
+            <Row
+              icon={Library}
+              label={t("Your sources")}
+              hint={
+                attention > 0
+                  ? `${attention} ${attention === 1 ? "needs" : "need"} attention: not loading or no new posts`
+                  : t("Rename, move, mute or unfollow")
+              }
+              warn={attention > 0}
+              onClick={() => onManageSources(attention > 0)}
+            />
+            <Row
+              icon={Sparkles}
+              label={t("Starter packs")}
+              hint={t("Follow a curated bundle for an interest in one tap")}
+              onClick={() => setPacksOpen(true)}
+            />
+            <Row icon={FolderCog} label={t("Categories")} onClick={onManageCategories} />
+            <Row
+              icon={SlidersHorizontal}
+              label={t("Content filters")}
+              hint={t("Hide, boost, alerts and auto-save")}
+              onClick={onContentFilters}
+            />
+          </Section>
+
+          <Section title={t("AI")}>
+            <AiStatusRow />
+          </Section>
+
+          <Section title={t("Appearance")}>
+            <div className="grid grid-cols-4 gap-2 p-2">
+              {THEMES.map(({ id, label, icon: Icon }) => {
+                const active = mounted && theme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTheme(id)}
+                    aria-pressed={active}
+                    className={cn(
+                      "flex flex-col items-center gap-1.5 rounded-lg border py-3 text-xs font-medium",
+                      active
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-transparent text-muted-foreground hover:bg-accent"
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                    {t(label)}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="px-4 py-3">
+              <p className="text-sm font-medium">{t("Accent colour")}</p>
+              <div
+                role="radiogroup"
+                aria-label={t("Accent colour")}
+                className="mt-2 flex flex-wrap gap-2.5"
+              >
+                {ACCENTS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={accent === option.id}
+                    aria-label={t(option.label)}
+                    title={t(option.label)}
+                    onClick={() => setAccent(option.id)}
+                    className={cn(
+                      "h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition-transform",
+                      accent === option.id ? "scale-110 ring-2 ring-foreground" : "hover:scale-105"
+                    )}
+                    style={{ backgroundColor: option.swatch }}
+                  />
+                ))}
+              </div>
+            </div>
+          </Section>
+
+          <Section title={t("Your data")}>
+            <Row icon={Upload} label={t("Import OPML")} onClick={onImportOpml} />
+            <Row
+              icon={Download}
+              label={t("Export OPML")}
+              onClick={() => window.open("/api/opml", "_blank")}
+            />
+            <Row
+              icon={Archive}
+              label={t("Download a backup")}
+              hint={t("Sources, highlights, saved articles and settings, as one file")}
+              onClick={() => window.open("/api/backup", "_blank")}
+            />
+            <Row
+              icon={ArchiveRestore}
+              label={t("Restore a backup")}
+              hint={t("Adds what's missing from a backup file; nothing is deleted")}
+              onClick={() => restoreInput.current?.click()}
+            />
+            <input
+              ref={restoreInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label={t("Backup file")}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void restore(file);
+              }}
+            />
+          </Section>
+
+          <Section title={t("Notifications")}>
+            <NotificationSettings />
+          </Section>
+
+          <Section title={t("App")}>
+            <AppRow />
+            <PasskeySettings />
+            <Row
+              icon={Cpu}
+              label={t("Under the hood")}
+              hint={t("Build, database, last refresh, errors")}
+              onClick={() => setSystem(true)}
+            />
+            <SystemSheet open={system} onOpenChange={setSystem} />
+          </Section>
+
+          <Section title={t("Help")}>
+            <Row
+              icon={Compass}
+              label={t("Everything Reader can do")}
+              hint={t("Every feature and where to find it")}
+              onClick={() => setFeatures(true)}
+            />
+            {features && <FeaturesSheet open onOpenChange={setFeatures} />}
+            <Row icon={Keyboard} label={t("Keyboard shortcuts")} onClick={onShowShortcuts} />
+            <Row icon={Sparkles} label={t("What's new")} onClick={() => setWhatsNew(true)} />
+            {packsOpen && <StarterPacks open onOpenChange={setPacksOpen} />}
+            <WhatsNew open={whatsNew} onOpenChange={setWhatsNew} />
+          </Section>
+
+          <Section>
+            <Row icon={LogOut} label={t("Sign out")} destructive onClick={signOut} />
+          </Section>
+        </div>
+      </SettingsQuery.Provider>
     </div>
   );
 }
@@ -520,8 +540,10 @@ function SwipeChoice({
   onChange: (value: SwipeAction) => void;
 }) {
   const { t } = useT();
+  const query = React.useContext(SettingsQuery);
+  if (!matches(query, label, "swipe left right card action")) return null;
   return (
-    <div className="px-4 py-3">
+    <div data-setting="" className="px-4 py-3">
       <p className="text-sm font-medium">{label}</p>
       <div
         role="radiogroup"
@@ -562,9 +584,12 @@ function Switch({
   onChange: (on: boolean) => void;
 }) {
   const { t } = useT();
+  const query = React.useContext(SettingsQuery);
+  if (!matches(query, label, hint)) return null;
   return (
     <button
       type="button"
+      data-setting=""
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
@@ -755,19 +780,58 @@ async function signOut() {
   window.location.href = "/login";
 }
 
+/** What the search box holds, lowercased: rows that don't match leave the page. */
+const SettingsQuery = React.createContext("");
+const NO_SECTIONS_CLOSED: string[] = [];
+
+function matches(query: string, ...parts: (string | undefined)[]) {
+  return !query || parts.join(" ").toLowerCase().includes(query);
+}
+
 function Section({ title, children }: { title?: string; children: React.ReactNode }) {
+  const query = React.useContext(SettingsQuery);
+  const [closedList, setClosedList] = usePref<string[]>("settings-closed", NO_SECTIONS_CLOSED);
+  const titleMatches = Boolean(query && title && title.toLowerCase().includes(query));
+  // While searching, everything that matches is shown, folded or not.
+  const closed = !query && title !== undefined && closedList.includes(title);
+  const toggle = () =>
+    setClosedList(
+      closedList.includes(title ?? "")
+        ? closedList.filter((id) => id !== title)
+        : [...closedList, title ?? ""]
+    );
   return (
-    <section className="space-y-2">
+    <section
+      className={cn(
+        "space-y-2",
+        // Searching: a section with no matching row is out of the way.
+        query && !titleMatches && "[&:not(:has([data-setting]))]:hidden"
+      )}
+    >
       {title && (
-        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {title}
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={!closed}
+            className="flex w-full items-center gap-1 rounded-md px-1 py-1 text-left uppercase hover:text-foreground"
+          >
+            <ChevronRight
+              className={cn("h-3.5 w-3.5 shrink-0 transition-transform", !closed && "rotate-90")}
+              aria-hidden
+            />
+            {title}
+          </button>
         </h2>
       )}
-      <div className="divide-y overflow-hidden rounded-xl border bg-card">{children}</div>
+      <SettingsQuery.Provider value={titleMatches ? "" : query}>
+        <div hidden={closed} className="divide-y overflow-hidden rounded-xl border bg-card">
+          {children}
+        </div>
+      </SettingsQuery.Provider>
     </section>
   );
 }
-
 function Row({
   icon: Icon,
   label,
@@ -784,9 +848,12 @@ function Row({
   onClick: () => void;
 }) {
   const { t } = useT();
+  const query = React.useContext(SettingsQuery);
+  if (!matches(query, label, hint)) return null;
   return (
     <button
       type="button"
+      data-setting=""
       onClick={onClick}
       className={cn(
         "flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-accent/60",
