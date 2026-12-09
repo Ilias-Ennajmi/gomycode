@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
-import { requireRole } from '@/core/session';
+import { requireRole, sealSecret } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Id, Media } from '@/core/types';
 import { planImport } from '@/core/importer';
@@ -138,6 +138,7 @@ export async function saveSecrets(form: FormData) {
     if (v === '') continue;
     if (v.length < 4 || v.length > 100) back('/admin/reglages', 'err', E.errSecret);
     await store.setSecret(kind, v);
+    await store.saveSettings({ vault: { admin: sealSecret(v) } });
   }
   back('/admin/reglages', 'ok', E.saved);
 }

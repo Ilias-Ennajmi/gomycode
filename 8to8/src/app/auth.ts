@@ -5,7 +5,7 @@ import { clientIpHash, closeSession, hashCode, openSession } from '@/core/sessio
 import { getStore } from '@/core/store';
 import type { Role } from '@/core/token';
 
-const HOME: Record<Role, string> = { admin: '/admin', referee: '/arbitre' };
+const HOME: Record<Role, string> = { admin: '/admin/jour-j', referee: '/arbitre' };
 const LOGIN: Record<Role, string> = { admin: '/admin/login', referee: '/arbitre/login' };
 
 async function login(role: Role, form: FormData): Promise<never> {

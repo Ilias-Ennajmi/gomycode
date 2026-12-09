@@ -30,6 +30,8 @@ export type Referee = {
   /** Le tapis de l'arbitre. */
   teamId: Id;
   codeHash: string;
+  /** Copie chiffrée du code, pour la page Jour J. Ne quitte jamais le serveur. */
+  codeSeal?: string | null;
   active: boolean;
   sort: number;
   /** Augmente quand le code est régénéré : les sessions ouvertes avec l'ancien tombent. */
@@ -76,6 +78,8 @@ export type Settings = {
   proof: 'off' | 'asked' | 'required';
   brand: { asicsId: Id | null; planetId: Id | null };
   rehearsal: boolean;
+  /** Copie chiffrée du mot de passe de l'organisateur, pour la page Jour J. Ne quitte jamais le serveur. */
+  vault?: { admin?: string | null };
   /** Pendant une répétition : les vrais horaires de la course, à remettre quand on la vide. */
   realTimes?: { startAt: number; endAt: number } | null;
   /** Génération de la course : change quand on la vide, pour refuser les saisies d'une tablette restée sur l'ancienne. */

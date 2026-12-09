@@ -17,6 +17,7 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
           <strong>8 to 8</strong>
         </Link>
         <nav>
+          <Link href="/admin/jour-j" className="adm-hub">{N.hub}</Link>
           <Link href="/dashboard">{N.dashboard}</Link>
           <Link href="/arbitre">{N.referee}</Link>
           <a href="/ecran" target="_blank" rel="noreferrer">{N.screen}</a>

@@ -161,8 +161,9 @@ export async function postActions(store: Store, actor: Actor | null, body: unkno
  * son équipe, ses coureurs, les actions qui la concernent et celles de la course entière.
  */
 export function refereeView(data: RaceData, actor: Actor) {
-  const referees = data.referees.map((r) => ({ ...r, codeHash: '' }));
-  if (actor.role === 'admin') return { ...data, referees, me: null };
+  const referees = data.referees.map(({ codeSeal: _seal, ...r }) => ({ ...r, codeHash: '' }));
+  const { vault: _vault, ...settings } = data.settings;
+  if (actor.role === 'admin') return { ...data, settings, referees, me: null };
   const me = actor.referee;
   const byId = new Map(data.actions.map((a) => [a.id, a]));
   const mine = (a: Action): boolean => {
@@ -177,6 +178,7 @@ export function refereeView(data: RaceData, actor: Actor) {
   };
   return {
     ...data,
+    settings,
     teams: data.teams.filter((t) => t.id === me.teamId),
     // Les téléphones des coureurs ne servent qu'à l'organisateur.
     runners: data.runners.filter((r) => r.teamId === me.teamId).map((r) => ({ ...r, phone: '' })),

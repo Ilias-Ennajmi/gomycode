@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
-import { hashCode, requireRole } from '@/core/session';
+import { hashCode, requireRole, sealSecret } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Referee } from '@/core/types';
 
@@ -25,12 +25,13 @@ const ok = (): never => back(`ok=${encodeURIComponent(fr.admin.saved)}`);
 const err = (m: string): never => back(`err=${encodeURIComponent(m)}`);
 
 /** Un code à six chiffres qu'aucun autre arbitre n'a. Il n'est montré qu'une fois ; seule son empreinte est gardée. */
-function freshCode(others: Referee[]): { code: string; codeHash: string } {
+function freshCode(others: Referee[]): { code: string; codeHash: string; codeSeal: string } {
   const used = new Set(others.map((r) => r.codeHash));
   for (;;) {
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const codeHash = hashCode(code);
-    if (!used.has(codeHash)) return { code, codeHash };
+    // La copie chiffrée permet à la page Jour J de remontrer le code ; l'empreinte reste seule juge à la connexion.
+    if (!used.has(codeHash)) return { code, codeHash, codeSeal: sealSecret(code) };
   }
 }
 
@@ -42,9 +43,9 @@ export async function createReferee(form: FormData) {
   const teamId = str(form, 'teamId');
   if (name.length < 1 || name.length > 40) err(A.errName);
   if (!data.teams.some((t) => t.id === teamId && !t.archived)) err(A.errTeam);
-  const { code, codeHash } = freshCode(data.referees);
+  const { code, codeHash, codeSeal } = freshCode(data.referees);
   const id = randomUUID();
-  await store.saveReferee({ id, name, teamId, codeHash, active: true, sort: data.referees.length, gen: 1 });
+  await store.saveReferee({ id, name, teamId, codeHash, codeSeal, active: true, sort: data.referees.length, gen: 1 });
   await show(id, code);
 }
 
@@ -72,8 +73,13 @@ export async function regenerateCode(form: FormData) {
   const r = data.referees.find((x) => x.id === str(form, 'id'));
   if (!r) err(A.errGone);
   const ref = r as Referee;
-  const { code, codeHash } = freshCode(data.referees.filter((x) => x.id !== ref.id));
-  await store.saveReferee({ ...ref, codeHash, gen: ref.gen + 1 });
+  const { code, codeHash, codeSeal } = freshCode(data.referees.filter((x) => x.id !== ref.id));
+  await store.saveReferee({ ...ref, codeHash, codeSeal, gen: ref.gen + 1 });
+  // Depuis la page Jour J : on y revient, le nouveau code s'y affiche déjà.
+  if (str(form, 'back') === 'jourj') {
+    revalidatePath('/admin', 'layout');
+    redirect(`/admin/jour-j?ok=${encodeURIComponent(A.regenerated(ref.name))}#arbitre-${ref.id}`);
+  }
   await show(ref.id, code);
 }
 
@@ -108,8 +114,8 @@ export async function printAllCards(form: FormData) {
   let pool = data.referees.filter((r) => !r.active);
   const issued: [string, string][] = [];
   for (const r of active) {
-    const { code, codeHash } = freshCode(pool);
-    const next = { ...r, codeHash, gen: r.gen + 1 };
+    const { code, codeHash, codeSeal } = freshCode(pool);
+    const next = { ...r, codeHash, codeSeal, gen: r.gen + 1 };
     pool = [...pool, next];
     await store.saveReferee(next);
     issued.push([r.id, code]);

@@ -7,7 +7,7 @@ const I = fr.importer;
 
 export default async function ImportPage({ searchParams }: { searchParams: FlashParams }) {
   const flash = await searchParams;
-  const { teams, runners, settings } = await getStore().load();
+  const { teams, runners, settings: { vault: _vault, ...settings } } = await getStore().load();
   return (
     <>
       <h1>{I.title}</h1>

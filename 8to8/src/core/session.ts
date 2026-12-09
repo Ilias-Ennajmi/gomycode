@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getStore } from './store';
+import { openSeal, seal } from './vault';
 import { SESSION_TTL_S as TTL_S, readToken, signToken, verifyToken, type Role } from './token';
 import type { Referee } from './types';
 
@@ -25,6 +26,10 @@ export type Actor = { role: 'admin' } | { role: 'referee'; referee: Referee };
 export function hashCode(code: string): string {
   return createHash('sha256').update(`${code}|${secret()}`).digest('hex');
 }
+
+/** Copie chiffrée d'un code ou d'un mot de passe, que seul ce serveur sait rouvrir (page Jour J). */
+export const sealSecret = (plain: string): string => seal(plain, secret());
+export const openSecret = (sealed: string | null | undefined): string | null => openSeal(sealed, secret());
 
 export async function openSession(role: Role, sub = ''): Promise<void> {
   const exp = Math.floor(Date.now() / 1000) + TTL_S[role];

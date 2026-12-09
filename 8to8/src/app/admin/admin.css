@@ -19,6 +19,7 @@
 .adm-top nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; align-items: center; }
 .adm-top nav a { padding: 8px 12px; border-radius: 8px; color: var(--mist); text-decoration: none; font-weight: 500; }
 .adm-top nav a:hover, .adm-top nav a:focus-visible { background: rgb(255 255 255 / 0.12); color: var(--white); }
+.adm-top nav a.adm-hub { background: var(--white); color: var(--navy); font-weight: 700; }
 .adm-sep { width: 1px; height: 20px; background: rgb(255 255 255 / 0.25); margin: 0 6px; }
 .adm-top form { display: contents; }
 .chip-rehearsal { padding: 5px 10px; border-radius: 999px; background: var(--alert); color: #2a0300; font: 700 14px/1 var(--display); letter-spacing: 0.08em; }

@@ -245,6 +245,15 @@ describe('ce que reçoit la page d’arbitrage', () => {
     expect(all.teams).toHaveLength(2);
     expect(JSON.stringify(all)).not.toMatch(/secret-b/);
   });
+
+  it('les copies chiffrées des codes et du mot de passe ne quittent jamais le serveur', async () => {
+    await store.saveReferee(referee({ codeSeal: 'SEAL-A' }));
+    await store.saveSettings({ vault: { admin: 'SEAL-ADMIN' } });
+    const data = await store.load();
+    for (const v of [refereeView(data, REF), refereeView(data, ADMIN)]) {
+      expect(JSON.stringify(v)).not.toMatch(/SEAL-/);
+    }
+  });
 });
 
 describe('ce que voit le public', () => {
