@@ -44,7 +44,7 @@ export function validateRunner(i: RunnerInput, all: Runner[], settings: Settings
 }
 
 export type SettingsForm = Record<
-  'name' | 'date' | 'start' | 'end' | 'minTeamSize' | 'maxTeamSize' | 'maxSpeedKmh' | 'maxJumpKm' | 'milestoneKm' | 'minSharePct' | 'notRunAfterMin' | 'roundMin' | 'autoPublishMin' | 'proof',
+  'name' | 'date' | 'start' | 'end' | 'minTeamSize' | 'maxTeamSize' | 'maxSpeedKmh' | 'maxJumpKm' | 'milestoneKm' | 'minRunMin' | 'warnBeforeMin' | 'notRunAfterMin' | 'roundMin' | 'autoPublishMin' | 'proof',
   unknown
 >;
 
@@ -57,7 +57,8 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
   const minTeamSize = int(f.minTeamSize, 1, 30);
   const maxTeamSize = int(f.maxTeamSize, 1, 30);
   const maxSpeedKmh = int(f.maxSpeedKmh, 5, 60);
-  const minSharePct = int(f.minSharePct, 0, 100);
+  const minRunMin = int(f.minRunMin, 0, 720);
+  const warnBeforeMin = int(f.warnBeforeMin, 0, 720);
   const roundMin = int(f.roundMin, 5, 60);
   const autoPublishMin = int(f.autoPublishMin, 0, 30);
   if (roundMin !== null && autoPublishMin !== null && autoPublishMin >= roundMin) return { error: E.errAuto };
@@ -66,7 +67,7 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
   const km = (v: unknown) => parseKm(typeof v === 'string' ? v : String(v ?? ''));
   const maxJumpDam = km(f.maxJumpKm);
   const milestoneDam = km(f.milestoneKm);
-  if ([minTeamSize, maxTeamSize, maxSpeedKmh, minSharePct, notRunAfterMin, maxJumpDam, milestoneDam, roundMin, autoPublishMin, proof].some((v) => v === null) || maxJumpDam === 0) {
+  if ([minTeamSize, maxTeamSize, maxSpeedKmh, minRunMin, warnBeforeMin, notRunAfterMin, maxJumpDam, milestoneDam, roundMin, autoPublishMin, proof].some((v) => v === null) || maxJumpDam === 0) {
     return { error: E.errNumber };
   }
   if ((minTeamSize as number) > (maxTeamSize as number)) return { error: E.errSizes };
@@ -74,7 +75,7 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
     name, startAt, endAt,
     minTeamSize: minTeamSize as number, maxTeamSize: maxTeamSize as number, maxSpeedKmh: maxSpeedKmh as number,
     maxJumpDam: maxJumpDam as number, milestoneDam: milestoneDam as number,
-    balance: { minSharePct: minSharePct as number, notRunAfterMin: notRunAfterMin as number },
+    balance: { minRunMin: minRunMin as number, warnBeforeMin: warnBeforeMin as number, notRunAfterMin: notRunAfterMin as number },
     roundMin: roundMin as number, autoPublishMin: autoPublishMin as number, proof: proof as Settings['proof'],
   };
 }

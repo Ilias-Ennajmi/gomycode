@@ -36,8 +36,14 @@ describe('alarmItems', () => {
   it("signale un chiffre douteux en attente et les alertes d'équilibre, avec des clés stables", () => {
     const now = T0 + 10 * MIN;
     const row = { teamId: 'A', anomalies: ['jump'], lastPending: { id: 'x9' } } as unknown as RoundRow;
-    const items = alarmItems(settings, race(now), teams, runners, [row], [{ teamId: 'B', runnerId: 'b1', kind: 'notRun' }], now);
+    const items = alarmItems(settings, race(now), teams, runners, [row], [{ teamId: 'B', runnerId: 'b1', kind: 'notRun', missingMs: 60 * MIN }], now);
     expect(items.map((i) => i.key)).toEqual(['doubt:x9', 'notRun:b1']);
     expect(items[1].text).toBe("Équipe B : b1 Test n'a pas encore couru");
+  });
+
+  it('rappelle, avant la fin, le temps qui manque à un coureur', () => {
+    const now = T0 + 10 * MIN;
+    const items = alarmItems(settings, race(now), teams, runners, [], [{ teamId: 'B', runnerId: 'b1', kind: 'endShort', missingMs: 25 * MIN }], now);
+    expect(items).toEqual([{ key: 'endShort:b1', kind: 'endShort', teamId: 'B', text: 'Équipe B : b1 Test doit encore courir 25 min pour atteindre son minimum' }]);
   });
 });

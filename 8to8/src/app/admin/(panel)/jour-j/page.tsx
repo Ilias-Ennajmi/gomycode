@@ -128,8 +128,9 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
         <h2>{H.duringTitle}</h2>
         <nav className="hub-during">
           <Link className="b b-line" href="/dashboard">{H.during.dashboard}</Link>
-          <Link className="b b-line" href="/arbitre">{H.during.referee}</Link>
-          <Link className="b b-line" href="/admin/regie">{H.during.regie}</Link>
+          <a className="b b-line" href="/admin/performances" target="_blank" rel="noreferrer">{H.during.perf} ↗</a>
+          <a className="b b-line" href="/arbitre" target="_blank" rel="noreferrer">{H.during.referee} ↗</a>
+          <a className="b b-line" href="/admin/regie" target="_blank" rel="noreferrer">{H.during.regie} ↗</a>
           <Link className="b b-line" href="/dashboard/journal">{H.during.journal}</Link>
           <Link className="b b-line" href="/dashboard/coureurs">{H.during.runners}</Link>
           <Link className="b b-line" href="/admin/imprimer">{H.during.print}</Link>

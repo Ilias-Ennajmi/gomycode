@@ -431,6 +431,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
         </div>
       </header>
 
+      {isAdmin && <p className="ref-banner" data-tone="info">{T.adminIntro}</p>}
       {link === 'offline' && <p className="ref-banner" data-tone="warn">{T.offline}</p>}
       {link === 'auth' && (
         <p className="ref-banner" data-tone="bad">{T.authLost} <a href="/arbitre/login">{T.reconnect}</a></p>

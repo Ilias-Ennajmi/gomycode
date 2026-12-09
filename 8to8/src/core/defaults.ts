@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxSpeedKmh: 25,
   maxJumpDam: 1500,
   milestoneDam: 2500,
-  balance: { minSharePct: 75, notRunAfterMin: 240 },
+  balance: { minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240 },
   roundMin: 15,
   autoPublishMin: 5,
   proof: 'asked',
@@ -32,7 +32,8 @@ export function withDefaults(stored: Partial<Settings> | null | undefined): Sett
     ...DEFAULT_SETTINGS,
     ...s,
     balance: {
-      minSharePct: s.balance?.minSharePct ?? DEFAULT_SETTINGS.balance.minSharePct,
+      minRunMin: s.balance?.minRunMin ?? DEFAULT_SETTINGS.balance.minRunMin,
+      warnBeforeMin: s.balance?.warnBeforeMin ?? DEFAULT_SETTINGS.balance.warnBeforeMin,
       notRunAfterMin: s.balance?.notRunAfterMin ?? DEFAULT_SETTINGS.balance.notRunAfterMin,
     },
     brand: { ...DEFAULT_SETTINGS.brand, ...s.brand },

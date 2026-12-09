@@ -1,5 +1,5 @@
 import { fr } from '@/core/fr';
-import { formatDuration, formatKm, formatPace } from '@/core/km';
+import { formatDuration, formatHm, formatKm, formatPace } from '@/core/km';
 import { Flash, type FlashParams } from '../admin/Flash';
 import { addAdjustment } from './actions';
 import { Alarm } from './Alarm';
@@ -77,7 +77,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
       <HourlyChart from={from} to={race.endAt} series={d.teams.map((t) => ({ id: t.teamId, name: t.team.name, color: t.team.color, points: d.curves.find((c) => c.teamId === t.teamId)?.points ?? [] }))} />
 
       <h2>{D.balance}</h2>
-      <p className="muted">{D.balanceNote(data.settings.balance.minSharePct)}</p>
+      <p className="muted">{D.balanceNote(formatHm(data.settings.balance.minRunMin * 60_000))}</p>
       <Balance d={d} />
 
       <h2>{D.timeline}</h2>

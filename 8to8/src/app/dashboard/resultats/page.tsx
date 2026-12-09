@@ -44,7 +44,7 @@ export default async function Resultats() {
         </table>
       </div>
 
-      {d.data.settings.balance.minSharePct > 0 && d.race.status === 'finished' && (
+      {d.data.settings.balance.minRunMin > 0 && d.race.status === 'finished' && (
         <section>
           <h2>{D.underMin}</h2>
           {under.length === 0 ? <p className="muted">{D.underMinNone}</p> : (

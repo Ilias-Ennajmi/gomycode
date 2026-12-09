@@ -96,10 +96,13 @@ describe('temps forts d’une publication', () => {
 });
 
 describe('minimum par coureur', () => {
-  it('dépend de la taille de l’équipe', () => {
-    expect(minRunMs(settings, 6)).toBe(90 * MIN);
-    expect(minRunMs(settings, 8)).toBe(67.5 * MIN);
+  it('vaut le temps fixé, plafonné à la part égale pour une équipe trop nombreuse', () => {
+    expect(minRunMs(settings, 6)).toBe(60 * MIN);
+    expect(minRunMs(settings, 8)).toBe(60 * MIN);
+    expect(minRunMs(settings, 12)).toBe(60 * MIN);
+    expect(minRunMs(settings, 16)).toBe(45 * MIN);
     expect(minRunMs(settings, 0)).toBe(0);
+    expect(minRunMs({ ...settings, balance: { ...settings.balance, minRunMin: 0 } }, 6)).toBe(0);
   });
 
   it('signale une équipe qui ne peut plus tenir le minimum', () => {
@@ -107,13 +110,44 @@ describe('minimum par coureur', () => {
     const mk = maker();
     const a = [mk({ kind: 'start' }, T0), mk(reading('A', 'a0', 0), T0)];
     const early = computeRace(settings, [teams[0]], a, T0 + HOUR);
-    expect(balanceRows(settings, early, rs, T0 + HOUR)[0]).toMatchObject({ minMs: 90 * MIN, feasible: true });
-    const late = computeRace(settings, [teams[0]], a, T0 + 11 * HOUR);
-    const row = balanceRows(settings, late, rs, T0 + 11 * HOUR)[0];
+    expect(balanceRows(settings, early, rs, T0 + HOUR)[0]).toMatchObject({ minMs: 60 * MIN, feasible: true });
+    const late = computeRace(settings, [teams[0]], a, T0 + 11.5 * HOUR);
+    const row = balanceRows(settings, late, rs, T0 + 11.5 * HOUR)[0];
     expect(row.feasible).toBe(false);
     expect(row.runners[0].missingMs).toBe(0);
-    const flags = balanceFlags(settings, late, rs, T0 + 11 * HOUR);
+    const flags = balanceFlags(settings, late, rs, T0 + 11.5 * HOUR);
     expect(flags.filter((f) => f.kind === 'underMin').map((f) => f.runnerId)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+  });
+});
+
+describe('rappel avant la fin', () => {
+  // a0 court seul jusqu'à 17 h 30, puis a1 prend le tapis : 30 min pour a1 à 18 h, rien pour les autres.
+  const rs = [0, 1, 2].map((i) => runner(`a${i}`, 'A', i));
+  const mk = maker();
+  const a = [mk({ kind: 'start' }, T0), mk(reading('A', 'a0', 0), T0), mk(reading('A', 'a1', 9000), T0 + 9.5 * HOUR)];
+  const at = (h: number) => balanceFlags(settings, computeRace(settings, [teams[0]], a, T0 + h * HOUR), rs, T0 + h * HOUR);
+
+  it('ne dit rien avant l’heure du rappel', () => {
+    expect(at(9.9).filter((f) => f.kind === 'endShort')).toEqual([]);
+  });
+
+  it('signale, à l’heure du rappel, chaque coureur encore sous son minimum', () => {
+    const flags = at(10);
+    expect(flags.filter((f) => f.kind === 'endShort').map((f) => f.runnerId)).toEqual(['a1', 'a2']);
+    expect(flags.some((f) => f.runnerId === 'a0')).toBe(false);
+  });
+
+  it('laisse la place à « ne peut plus l’atteindre » quand il est trop tard', () => {
+    const flags = at(11.5);
+    const kinds = flags.filter((f) => f.runnerId === 'a2').map((f) => f.kind);
+    expect(kinds).toContain('underMin');
+    expect(kinds).not.toContain('endShort');
+  });
+
+  it('se coupe avec un rappel à 0', () => {
+    const off = { ...settings, balance: { ...settings.balance, warnBeforeMin: 0 } };
+    const flags = balanceFlags(off, computeRace(off, [teams[0]], a, T0 + 10 * HOUR), rs, T0 + 10 * HOUR);
+    expect(flags.filter((f) => f.kind === 'endShort')).toEqual([]);
   });
 });
 

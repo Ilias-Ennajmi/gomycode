@@ -142,12 +142,19 @@ export function runnerStats(race: Race, runners: Runner[]): RunnerStat[] {
   return [...map.values()];
 }
 
-export type BalanceFlag = { teamId: Id; runnerId: Id; kind: 'notRun' | 'underMin' };
+/**
+ * `notRun` : pas encore monté sur le tapis. `endShort` : rappel avant la fin, encore sous son minimum mais il
+ * peut l'atteindre. `underMin` : ne peut plus l'atteindre, même en courant tout le temps restant.
+ */
+export type BalanceFlag = { teamId: Id; runnerId: Id; kind: 'notRun' | 'endShort' | 'underMin'; /** Temps qu'il lui manque pour son minimum. */ missingMs: number };
 
-/** Temps minimum par coureur : un pourcentage de la part égale (durée de la course ÷ nombre de coureurs). */
+/**
+ * Temps minimum par coureur : `minRunMin`, sans dépasser la part égale (durée de la course ÷ nombre de coureurs).
+ * Un seul coureur court à la fois : au-delà de la part égale, le minimum serait intenable pour toute l'équipe.
+ */
 export function minRunMs(settings: Settings, runnerCount: number): number {
-  if (runnerCount <= 0) return 0;
-  return Math.round(((settings.endAt - settings.startAt) / runnerCount) * (settings.balance.minSharePct / 100));
+  if (runnerCount <= 0 || settings.balance.minRunMin <= 0) return 0;
+  return Math.min(settings.balance.minRunMin * 60_000, Math.floor((settings.endAt - settings.startAt) / runnerCount));
 }
 
 export type BalanceRow = {
@@ -190,10 +197,12 @@ export function balanceFlags(settings: Settings, race: Race, runners: Runner[], 
   const elapsed = Math.min(now, race.endAt) - race.startedAt;
   const out: BalanceFlag[] = [];
   const stats = new Map(runnerStats(race, runners).map((s) => [s.runnerId, s]));
+  const warnAt = settings.balance.warnBeforeMin > 0 ? race.endAt - settings.balance.warnBeforeMin * 60_000 : Infinity;
   for (const row of balanceRows(settings, race, runners, now)) {
     for (const r of row.runners) {
-      if (elapsed >= settings.balance.notRunAfterMin * 60_000 && (stats.get(r.runnerId)?.stints ?? 0) === 0) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'notRun' });
-      if (r.missingMs > row.remainingMs) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'underMin' });
+      if (elapsed >= settings.balance.notRunAfterMin * 60_000 && (stats.get(r.runnerId)?.stints ?? 0) === 0) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'notRun', missingMs: r.missingMs });
+      if (r.missingMs > row.remainingMs) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'underMin', missingMs: r.missingMs });
+      else if (r.missingMs > 0 && now >= warnAt) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'endShort', missingMs: r.missingMs });
     }
   }
   return out;

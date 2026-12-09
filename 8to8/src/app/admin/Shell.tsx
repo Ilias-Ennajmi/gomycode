@@ -12,28 +12,33 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
   const { settings } = await getStore().load();
   return (
     <div className="adm">
-      <header className="adm-top">
-        <Link href="/admin/jour-j" className="adm-brand">
-          <img src="/brand/asics-white.png" alt="ASICS" />
-          <strong>8 to 8</strong>
-        </Link>
-        <nav>
-          <NavLink href="/admin/jour-j">{N.hub}</NavLink>
-          <NavLink href="/dashboard">{N.dashboard}</NavLink>
-          <NavLink href="/arbitre">{N.referee}</NavLink>
-          <a href="/ecran" target="_blank" rel="noreferrer">{N.screen} ↗</a>
-          <span className="adm-sep" />
+      <header className="adm-head">
+        <div className="adm-top">
+          <Link href="/admin/jour-j" className="adm-brand">
+            <img src="/brand/asics-white.png" alt="ASICS" />
+            <strong>8 to 8</strong>
+          </Link>
+          <nav aria-label={N.live}>
+            <NavLink href="/admin/jour-j">{N.hub}</NavLink>
+            <NavLink href="/dashboard">{N.dashboard}</NavLink>
+            <NavLink href="/admin/performances" newTab={N.newTab}>{N.perf}</NavLink>
+            <NavLink href="/arbitre" newTab={N.newTab}>{N.referee}</NavLink>
+            <NavLink href="/admin/regie" newTab={N.newTab}>{N.director}</NavLink>
+            <NavLink href="/ecran" newTab={N.newTab}>{N.screen}</NavLink>
+          </nav>
+          {settings.rehearsal && <span className="chip-rehearsal">{fr.common.rehearsal}</span>}
+          <div className="adm-tools">
+            <NavLink href="/admin/test">{N.test}</NavLink>
+          </div>
+          <form action={logoutAdmin}><button className="b b-text b-on-dark">{fr.common.logout}</button></form>
+        </div>
+        <nav className="adm-setup" aria-label={N.setup}>
+          <span className="adm-setup-label">{N.setup}</span>
           <NavLink href="/admin" exact also="/admin/equipes/">{N.teams}</NavLink>
           <NavLink href="/admin/arbitres">{N.referees}</NavLink>
-          <NavLink href="/admin/regie">{N.director}</NavLink>
           <NavLink href="/admin/imprimer">{N.print}</NavLink>
-        </nav>
-        {settings.rehearsal && <span className="chip-rehearsal">{fr.common.rehearsal}</span>}
-        <div className="adm-tools">
           <NavLink href="/admin/reglages">{N.settings}</NavLink>
-          <NavLink href="/admin/test">{N.test}</NavLink>
-        </div>
-        <form action={logoutAdmin}><button className="b b-text b-on-dark">{fr.common.logout}</button></form>
+        </nav>
       </header>
       <main className={wide ? 'adm-main wide' : 'adm-main'}>{children}</main>
     </div>

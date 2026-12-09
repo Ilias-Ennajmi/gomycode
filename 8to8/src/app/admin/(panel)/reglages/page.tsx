@@ -1,6 +1,5 @@
 import { fr } from '@/core/fr';
 import { formatHm, formatKm } from '@/core/km';
-import { minRunMs } from '@/core/stats';
 import { getStore } from '@/core/store';
 import { epochToWall, formatClock, offsetLabel } from '@/core/time';
 import { saveBrand, saveSecrets, saveSettings } from '../../actions';
@@ -12,7 +11,8 @@ const T = fr.admin.settings;
 export default async function Reglages({ searchParams }: { searchParams: FlashParams }) {
   const flash = await searchParams;
   const { settings: s } = await getStore().load();
-  const share = (n: number) => formatHm(minRunMs(s, n));
+  // Plus petite équipe pour laquelle le minimum demandé dépasse la part égale, si elle est autorisée.
+  const capFrom = s.balance.minRunMin > 0 ? Math.floor((s.endAt - s.startAt) / (s.balance.minRunMin * 60_000)) + 1 : null;
   const start = epochToWall(s.startAt);
   const end = epochToWall(s.endAt);
   const km = (dam: number) => formatKm(dam).replace(/,00$/, '');
@@ -49,9 +49,10 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
         </label>
 
         <h2 className="f-wide">{T.balance}</h2>
-        <label className="f">{T.minShare}<input name="minSharePct" inputMode="numeric" defaultValue={s.balance.minSharePct} required /></label>
+        <label className="f">{T.minRun}<input name="minRunMin" inputMode="numeric" defaultValue={s.balance.minRunMin} required /></label>
+        <label className="f">{T.warnBefore}<input name="warnBeforeMin" inputMode="numeric" defaultValue={s.balance.warnBeforeMin} required /></label>
         <label className="f">{T.notRunAfter}<input name="notRunAfterMin" inputMode="numeric" defaultValue={s.balance.notRunAfterMin} required /></label>
-        <p className="muted f-wide">{T.minShareNote(s.balance.minSharePct, share(6), share(7), share(8))}</p>
+        <p className="muted f-wide">{T.minRunNote(formatHm(s.balance.minRunMin * 60_000), s.balance.warnBeforeMin > 0 ? formatClock(s.endAt - s.balance.warnBeforeMin * 60_000).slice(0, 5) : null, capFrom !== null && capFrom <= s.maxTeamSize ? capFrom : null)}</p>
         <div className="form-foot f-wide"><button className="b b-main">{fr.common.save}</button></div>
       </form>
 

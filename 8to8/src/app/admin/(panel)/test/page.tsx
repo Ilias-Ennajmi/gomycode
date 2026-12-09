@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { getStore } from '@/core/store';
 import { Flash, type FlashParams } from '../../Flash';
@@ -44,7 +43,7 @@ export default async function Test({ searchParams }: { searchParams: FlashParams
           <h2>{R.tryTitle}</h2>
           <ul className="card test-try">
             {R.tryList.map(([label, href, note]) => (
-              <li key={href}><Link className="b b-line" href={href} target={href === '/ecran' ? '_blank' : undefined}>{label}</Link> <span className="muted">{note}</span></li>
+              <li key={href}><a className="b b-line" href={href} target="_blank" rel="noreferrer">{label} ↗</a> <span className="muted">{note}</span></li>
             ))}
           </ul>
           <p className="muted">{R.after}</p>
