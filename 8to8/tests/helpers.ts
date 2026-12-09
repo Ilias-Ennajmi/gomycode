@@ -13,7 +13,7 @@ export const settings: Settings = {
   maxSpeedKmh: 25,
   maxJumpDam: 1500,
   milestoneDam: 2500,
-  balance: { minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240 },
+  balance: { minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240, minStintMin: 5 },
   roundMin: 15,
   autoPublishMin: 5,
   proof: 'asked',

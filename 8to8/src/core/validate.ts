@@ -44,7 +44,7 @@ export function validateRunner(i: RunnerInput, all: Runner[], settings: Settings
 }
 
 export type SettingsForm = Record<
-  'name' | 'date' | 'start' | 'end' | 'minTeamSize' | 'maxTeamSize' | 'maxSpeedKmh' | 'maxJumpKm' | 'milestoneKm' | 'minRunMin' | 'warnBeforeMin' | 'notRunAfterMin' | 'roundMin' | 'autoPublishMin' | 'proof',
+  'name' | 'date' | 'start' | 'end' | 'minTeamSize' | 'maxTeamSize' | 'maxSpeedKmh' | 'maxJumpKm' | 'milestoneKm' | 'minRunMin' | 'warnBeforeMin' | 'notRunAfterMin' | 'minStintMin' | 'roundMin' | 'autoPublishMin' | 'proof',
   unknown
 >;
 
@@ -64,10 +64,11 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
   if (roundMin !== null && autoPublishMin !== null && autoPublishMin >= roundMin) return { error: E.errAuto };
   const proof = f.proof === 'off' || f.proof === 'asked' || f.proof === 'required' ? f.proof : null;
   const notRunAfterMin = int(f.notRunAfterMin, 0, 720);
+  const minStintMin = int(f.minStintMin, 0, 60);
   const km = (v: unknown) => parseKm(typeof v === 'string' ? v : String(v ?? ''));
   const maxJumpDam = km(f.maxJumpKm);
   const milestoneDam = km(f.milestoneKm);
-  if ([minTeamSize, maxTeamSize, maxSpeedKmh, minRunMin, warnBeforeMin, notRunAfterMin, maxJumpDam, milestoneDam, roundMin, autoPublishMin, proof].some((v) => v === null) || maxJumpDam === 0) {
+  if ([minTeamSize, maxTeamSize, maxSpeedKmh, minRunMin, warnBeforeMin, notRunAfterMin, minStintMin, maxJumpDam, milestoneDam, roundMin, autoPublishMin, proof].some((v) => v === null) || maxJumpDam === 0) {
     return { error: E.errNumber };
   }
   if ((minTeamSize as number) > (maxTeamSize as number)) return { error: E.errSizes };
@@ -75,7 +76,7 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
     name, startAt, endAt,
     minTeamSize: minTeamSize as number, maxTeamSize: maxTeamSize as number, maxSpeedKmh: maxSpeedKmh as number,
     maxJumpDam: maxJumpDam as number, milestoneDam: milestoneDam as number,
-    balance: { minRunMin: minRunMin as number, warnBeforeMin: warnBeforeMin as number, notRunAfterMin: notRunAfterMin as number },
+    balance: { minRunMin: minRunMin as number, warnBeforeMin: warnBeforeMin as number, notRunAfterMin: notRunAfterMin as number, minStintMin: minStintMin as number },
     roundMin: roundMin as number, autoPublishMin: autoPublishMin as number, proof: proof as Settings['proof'],
   };
 }

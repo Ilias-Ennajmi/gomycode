@@ -19,6 +19,14 @@ export function formatDuration(ms: number): string {
   return h > 0 ? `${h}:${rest}` : rest;
 }
 
+/** Durée courte en mots : « 4 s », « 3 min 12 s », « 1 h 05 ». */
+export function formatMinSec(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${two(s % 60)} s` : `${s / 60} min`;
+  return `${Math.floor(s / 3600)} h ${two(Math.floor((s % 3600) / 60))}`;
+}
+
 export function formatPace(dam: number, ms: number): string {
   if (dam <= 0 || ms <= 0) return '—';
   const secPerKm = Math.round(ms / 1000 / (dam / 100));

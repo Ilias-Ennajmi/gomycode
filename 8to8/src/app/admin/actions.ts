@@ -106,7 +106,7 @@ export async function saveSettings(form: FormData) {
   const patch = validateSettings({
     name: form.get('name'), date: form.get('date'), start: form.get('start'), end: form.get('end'),
     minTeamSize: form.get('minTeamSize'), maxTeamSize: form.get('maxTeamSize'), maxSpeedKmh: form.get('maxSpeedKmh'),
-    maxJumpKm: form.get('maxJumpKm'), milestoneKm: form.get('milestoneKm'), minRunMin: form.get('minRunMin'), warnBeforeMin: form.get('warnBeforeMin'),
+    maxJumpKm: form.get('maxJumpKm'), milestoneKm: form.get('milestoneKm'), minRunMin: form.get('minRunMin'), warnBeforeMin: form.get('warnBeforeMin'), minStintMin: form.get('minStintMin'),
     notRunAfterMin: form.get('notRunAfterMin'), roundMin: form.get('roundMin'), autoPublishMin: form.get('autoPublishMin'), proof: form.get('proof'),
   });
   if ('error' in patch) back('/admin/reglages', 'err', patch.error);

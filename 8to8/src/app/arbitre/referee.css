@@ -149,6 +149,7 @@
 .panel-now > div span { font-size: 15px; color: var(--mist); }
 .panel-now > div strong { font: 700 34px/1.1 var(--display); }
 .panel-now > div em { font: 800 40px/1 var(--display); font-style: normal; color: var(--volt); }
+.panel-now > div .panel-min { font-size: 15px; font-weight: 600; color: var(--warn, #ffb020); }
 .panel-now > p { margin: 0; color: var(--mist); font-size: 18px; }
 .panel-now dl { margin: 0; text-align: right; }
 .panel-now dt { font-size: 15px; color: var(--mist); }

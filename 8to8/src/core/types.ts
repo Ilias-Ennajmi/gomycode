@@ -75,9 +75,10 @@ export type Settings = {
    * Équilibre des équipes. `minRunMin` : temps minimum que chaque coureur doit courir, en minutes (0 : aucun),
    * plafonné à la part égale quand l'équipe est trop nombreuse pour le tenir. `warnBeforeMin` : rappel, ces
    * minutes avant la fin, pour chaque coureur encore sous son minimum (0 : pas de rappel). `notRunAfterMin` :
-   * signaler, après ces minutes de course, qui n'est pas encore monté sur le tapis.
+   * signaler, après ces minutes de course, qui n'est pas encore monté sur le tapis. `minStintMin` : temps minimum
+   * sur le tapis à chaque passage, avant de céder sa place (0 : aucun). Un relais plus court compte quand même.
    */
-  balance: { minRunMin: number; warnBeforeMin: number; notRunAfterMin: number };
+  balance: { minRunMin: number; warnBeforeMin: number; notRunAfterMin: number; minStintMin: number };
   /** Durée d'un tour de contrôle, en minutes. */
   roundMin: number;
   /** Délai avant publication automatique d'un tour, en minutes. 0 : jamais. */

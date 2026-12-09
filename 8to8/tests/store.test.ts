@@ -94,7 +94,7 @@ describe('réglages par défaut', () => {
     expect(fmt(DEFAULT_SETTINGS.startAt)).toBe('19/12/2026 08:00');
     expect(fmt(DEFAULT_SETTINGS.endAt)).toBe('19/12/2026 20:00');
     expect(DEFAULT_SETTINGS).toMatchObject({ minTeamSize: 6, maxTeamSize: 8, maxSpeedKmh: 25, maxJumpDam: 1500, milestoneDam: 2500 });
-    expect(DEFAULT_SETTINGS.balance).toEqual({ minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240 });
+    expect(DEFAULT_SETTINGS.balance).toEqual({ minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240, minStintMin: 5 });
   });
 
   const ref = (id: string, codeHash: string) => ({ id, name: id, teamId: 'A', codeHash, active: true, sort: 0, gen: 1 });

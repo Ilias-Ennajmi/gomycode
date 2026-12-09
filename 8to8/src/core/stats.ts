@@ -202,6 +202,31 @@ export function alertDelays(settings: Settings): { warnBeforeMs: number; notRunA
 }
 
 /**
+ * Temps minimum sur le tapis à chaque passage. Ramené à la durée de la course comme les alertes (au plus 1/48 :
+ * 15 min sur 12 heures, donc 5 min inchangées), pour qu'un test court ne signale pas tous ses relais.
+ */
+export function minStintMs(settings: Settings): number {
+  if (settings.balance.minStintMin <= 0) return 0;
+  return Math.min(settings.balance.minStintMin * 60_000, Math.floor(Math.max(0, settings.endAt - settings.startAt) / 48));
+}
+
+export type ShortStint = { teamId: Id; runnerId: Id; startAt: number; endAt: number; runMs: number };
+
+/** Relais terminés par un changement de coureur avant le minimum. Ils comptent quand même : on les signale seulement. */
+export function shortStints(settings: Settings, race: Race): ShortStint[] {
+  const min = minStintMs(settings);
+  if (min <= 0 || race.startedAt === null) return [];
+  const out: ShortStint[] = [];
+  for (const T of Object.values(race.teams)) {
+    for (const s of T.stints) {
+      if (s.endAt === null || s.endAt <= race.startedAt || s.endAt >= race.endAt || s.runMs >= min) continue;
+      out.push({ teamId: T.teamId, runnerId: s.runnerId, startAt: s.startAt, endAt: s.endAt, runMs: s.runMs });
+    }
+  }
+  return out.sort((a, b) => b.endAt - a.endAt);
+}
+
+/**
  * Alertes d'équilibre. « N'a pas couru » : rien avant le délai `notRunAfterMin`, en début de course tout est
  * déséquilibré. « Sous le minimum » : le coureur ne peut plus atteindre son minimum, même en courant tout le temps restant.
  */

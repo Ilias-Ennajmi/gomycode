@@ -1,13 +1,14 @@
 import type { Race } from './race';
 import type { RoundRow } from './rounds';
-import type { BalanceFlag } from './stats';
-import { formatHm } from './km';
+import { minStintMs, shortStints, type BalanceFlag } from './stats';
+import { formatHm, formatMinSec } from './km';
+import { formatClock } from './time';
 import type { Id, Runner, Settings, Team } from './types';
 
 export type AlarmItem = {
   /** Stable tant que la cause dure : une alarme déjà vue ne resonne pas. */
   key: string;
-  kind: 'quiet' | 'doubt' | BalanceFlag['kind'];
+  kind: 'quiet' | 'doubt' | 'shortStint' | BalanceFlag['kind'];
   teamId: Id;
   text: string;
 };
@@ -20,6 +21,7 @@ export const ALARM_TEXT = {
   doubt: (team: string) => `${team} : chiffre douteux à vérifier avant publication`,
   notRun: (team: string, runner: string) => `${team} : ${runner} n'a pas encore couru`,
   underMin: (team: string, runner: string) => `${team} : ${runner} ne peut plus atteindre son temps minimum`,
+  shortStint: (team: string, runner: string, ran: string, at: string, min: number) => `${team} : ${runner} n'a couru que ${ran} à ${at} (minimum ${min} min par passage)`,
   endShort: (team: string, runner: string, missing: string) => `${team} : ${runner} doit encore courir ${missing} pour atteindre son minimum`,
 };
 
@@ -53,6 +55,14 @@ export function alarmItems(
     const team = teamName.get(f.teamId) ?? '';
     const name = who.get(f.runnerId) ?? '';
     out.push({ key: `${f.kind}:${f.runnerId}`, kind: f.kind, teamId: f.teamId, text: f.kind === 'notRun' ? ALARM_TEXT.notRun(team, name) : f.kind === 'endShort' ? ALARM_TEXT.endShort(team, name, formatHm(f.missingMs)) : ALARM_TEXT.underMin(team, name) });
+  }
+  // Relais terminés avant le minimum par passage : ils comptent, l'organisateur décide s'il faut réagir.
+  const minMin = Math.ceil(minStintMs(settings) / 60_000);
+  for (const st of shortStints(settings, race)) {
+    out.push({
+      key: `short:${st.teamId}:${st.startAt}`, kind: 'shortStint', teamId: st.teamId,
+      text: ALARM_TEXT.shortStint(teamName.get(st.teamId) ?? '', who.get(st.runnerId) ?? '', formatMinSec(st.runMs), formatClock(st.endAt).slice(0, 5), minMin),
+    });
   }
   return out;
 }

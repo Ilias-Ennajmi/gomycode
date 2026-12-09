@@ -52,10 +52,10 @@ describe('coureur', () => {
 });
 
 describe('réglages', () => {
-  const form = { name: '8 to 8', date: '2026-12-19', start: '08:00', end: '20:00', minTeamSize: '6', maxTeamSize: '8', maxSpeedKmh: '25', maxJumpKm: '15', milestoneKm: '25', minRunMin: '60', warnBeforeMin: '120', notRunAfterMin: '240', roundMin: '15', autoPublishMin: '5', proof: 'asked' };
+  const form = { name: '8 to 8', date: '2026-12-19', start: '08:00', end: '20:00', minTeamSize: '6', maxTeamSize: '8', maxSpeedKmh: '25', maxJumpKm: '15', milestoneKm: '25', minRunMin: '60', warnBeforeMin: '120', notRunAfterMin: '240', minStintMin: '5', roundMin: '15', autoPublishMin: '5', proof: 'asked' };
   it('convertit les kilomètres et les heures', () => {
     const s = validateSettings(form);
-    expect(s).toMatchObject({ name: '8 to 8', maxJumpDam: 1500, milestoneDam: 2500, balance: { minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240 }, roundMin: 15, autoPublishMin: 5, proof: 'asked' });
+    expect(s).toMatchObject({ name: '8 to 8', maxJumpDam: 1500, milestoneDam: 2500, balance: { minRunMin: 60, warnBeforeMin: 120, notRunAfterMin: 240, minStintMin: 5 }, roundMin: 15, autoPublishMin: 5, proof: 'asked' });
     if ('error' in s) throw new Error('inattendu');
     expect((s.endAt as number) - (s.startAt as number)).toBe(12 * 3_600_000);
   });

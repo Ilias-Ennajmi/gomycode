@@ -52,7 +52,9 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
         <label className="f">{T.minRun}<input name="minRunMin" inputMode="numeric" defaultValue={s.balance.minRunMin} required /></label>
         <label className="f">{T.warnBefore}<input name="warnBeforeMin" inputMode="numeric" defaultValue={s.balance.warnBeforeMin} required /></label>
         <label className="f">{T.notRunAfter}<input name="notRunAfterMin" inputMode="numeric" defaultValue={s.balance.notRunAfterMin} required /></label>
+        <label className="f">{T.minStint}<input name="minStintMin" inputMode="numeric" defaultValue={s.balance.minStintMin} required /></label>
         <p className="muted f-wide">{T.minRunNote(formatHm(s.balance.minRunMin * 60_000), s.balance.warnBeforeMin > 0 ? formatClock(s.endAt - s.balance.warnBeforeMin * 60_000).slice(0, 5) : null, capFrom !== null && capFrom <= s.maxTeamSize ? capFrom : null)}</p>
+        <p className="muted f-wide">{T.minStintNote(s.balance.minStintMin)}</p>
         <div className="form-foot f-wide"><button className="b b-main">{fr.common.save}</button></div>
       </form>
 
