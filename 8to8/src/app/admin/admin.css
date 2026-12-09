@@ -237,3 +237,13 @@ small { color: #5b5d7c; font-weight: 400; }
 .ref-more > summary { color: var(--navy); }
 .ref-more > summary::before { content: '▸'; margin-right: 6px; transition: transform .15s; }
 .ref-more[open] > summary::before { transform: rotate(90deg); }
+
+/* Appel aux arbitres */
+.call-panel h2 { margin-top: 0; }
+.call-next { margin: 8px 0 12px; }
+.call-forms { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: end; }
+.call-every { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.call-now { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.call-now .f { flex: 1 1 220px; }
+.call-now small { flex-basis: 100%; }
+@media (max-width: 720px) { .call-forms { grid-template-columns: 1fr; } }

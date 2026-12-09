@@ -27,6 +27,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         const before = a.reset && a.damBeforeReset !== undefined ? ` (avant : ${formatKm(a.damBeforeReset)} km)` : '';
         return `${a.reset ? D.kinds.reset : D.kinds.reading} · ${team(a.teamId)} · ${formatKm(a.dam)} km${before} · ${runner(a.runnerId)}`;
       }
+      case 'switch': return `${D.kinds.switch} · ${team(a.teamId)} · ${runner(a.runnerId)}`;
       case 'adjust': return `${D.kinds.adjust} · ${team(a.teamId)} · ${a.dam > 0 ? '+' : ''}${formatKm(a.dam)} km · ${a.reason}`;
       case 'void': {
         const t = byId.get(a.target);

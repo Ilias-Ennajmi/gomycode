@@ -1,3 +1,4 @@
+import { callsBetween } from './rounds';
 import type { Id, NewAction, RaceData } from './types';
 
 const MIN = 60_000;
@@ -15,9 +16,9 @@ function mulberry32(seed: number) {
 
 /**
  * Fabrique une course fictive mais crédible jusqu'à l'instant `until`, pour répéter avant le jour J :
- * relevés de départ, départ à l'heure prévue, relais toutes les 8 à 25 minutes entre 9 et 15 km/h,
- * quelques mises à jour, une pause générale de six minutes et une saisie annulée.
- * La même graine redonne exactement la même course.
+ * relevés de départ, départ à l'heure prévue, changements de coureur (le nom seulement) toutes les 8 à 25 minutes
+ * entre 9 et 15 km/h, un relevé par tapis à chaque appel (quelques-uns en retard), une pause générale de six minutes
+ * et une saisie annulée. La même graine redonne exactement la même course.
  */
 export function simulate(data: RaceData, until: number, seed: number): NewAction[] {
   const rnd = mulberry32(seed);
@@ -34,11 +35,13 @@ export function simulate(data: RaceData, until: number, seed: number): NewAction
   // Pause générale un peu avant la mi-course.
   const pauseFrom = startAt + (endAt - startAt) * 0.43;
   const pauseTo = pauseFrom + Math.max(MIN, 6 * MIN * Math.min(1, (endAt - startAt) / (12 * 60 * MIN)));
+  const inPause = (t: number) => t > pauseFrom && t < pauseTo;
   const active = (from: number, to: number) => Math.max(0, to - from - Math.max(0, Math.min(to, pauseTo) - Math.max(from, pauseFrom)));
 
   const teams = data.teams.filter((t) => !t.archived).sort((a, b) => a.sort - b.sort);
   // Relais de 8 à 25 minutes sur 12 heures ; plus courts, à la même proportion, pour un test d'un quart d'heure.
   const scale = Math.min(1, Math.max(0.08, (endAt - startAt) / (12 * 60 * MIN)));
+  const calls = callsBetween(data.settings, startAt + 1, stop).map((c) => c.at).filter((t) => !inPause(t));
   let voidTarget: { id: Id; at: number } | null = null;
 
   teams.forEach((team, ti) => {
@@ -50,30 +53,37 @@ export function simulate(data: RaceData, until: number, seed: number): NewAction
     if (stop < startAt) return;
 
     const teamSpeed = 9.6 + rnd() * 4.4;
+    // Les changements de coureur, puis les relevés aux appels : la distance avance à la vitesse du coureur en place.
+    type Ev = { at: number; kind: 'switch' | 'call' };
+    const events: Ev[] = calls.map((at) => ({ at, kind: 'call' as const }));
+    for (let t = startAt + (8 + rnd() * 17) * MIN * scale; t <= stop; t += (8 + rnd() * 17) * MIN * scale) {
+      events.push({ at: inPause(t) ? pauseTo + rnd() * 2 * MIN : t, kind: 'switch' });
+    }
+    events.sort((a, b) => a.at - b.at);
     let k = 0;
+    let speed = teamSpeed + (rnd() - 0.5) * 1.6;
     let last = startAt;
-    let forcedUpdate = ti === 0;
-    for (;;) {
-      const stint = (8 + rnd() * 17) * MIN * scale;
-      let at = last + stint;
-      if (at > pauseFrom && at < pauseTo) at = pauseTo + rnd() * 2 * MIN;
-      const speed = teamSpeed + (rnd() - 0.5) * 1.6;
-      // Une mise à jour à mi-relais, de temps en temps.
-      if (forcedUpdate || rnd() < 0.2) {
-        const mid = last + (at - last) * 0.5;
-        if (mid <= stop && !(mid > pauseFrom && mid < pauseTo)) {
-          dam += Math.round((speed * active(last, mid)) / 36_000);
-          const u = push(mid, { kind: 'reading', teamId: team.id, runnerId: own[k % own.length].id, dam });
-          if (forcedUpdate) voidTarget = { id: u.id, at: mid };
-          forcedUpdate = false;
-          last = mid;
+    for (const e of events) {
+      if (e.at > stop) break;
+      dam += Math.round((speed * active(last, e.at)) / 36_000);
+      last = e.at;
+      if (e.kind === 'switch') {
+        k += 1;
+        speed = teamSpeed + (rnd() - 0.5) * 1.6;
+        push(e.at, { kind: 'switch', teamId: team.id, runnerId: own[k % own.length].id });
+      } else {
+        // Un arbitre sur vingt saisit après les trente secondes : son chiffre est daté de sa saisie.
+        const late = rnd() < 0.05 ? (35 + rnd() * 60) * 1000 : 0;
+        const at = Math.min(e.at + late, stop);
+        dam += Math.round((speed * active(e.at, at)) / 36_000);
+        last = at;
+        push(at, { kind: 'reading', teamId: team.id, runnerId: own[k % own.length].id, dam });
+        if (ti === 0 && !voidTarget) {
+          // Une saisie en double, aussitôt annulée.
+          const dup = push(at + 15_000, { kind: 'reading', teamId: team.id, runnerId: own[k % own.length].id, dam: dam + 3 });
+          voidTarget = { id: dup.id, at: at + 15_000 };
         }
       }
-      if (at > stop) break;
-      dam += Math.round((speed * active(last, at)) / 36_000);
-      k += 1;
-      push(at, { kind: 'reading', teamId: team.id, runnerId: own[k % own.length].id, dam });
-      last = at;
     }
   });
 
@@ -81,7 +91,7 @@ export function simulate(data: RaceData, until: number, seed: number): NewAction
   if (stop >= pauseFrom) push(pauseFrom, { kind: 'pause' });
   if (stop >= pauseTo) push(pauseTo, { kind: 'resume' });
   const target = voidTarget as { id: Id; at: number } | null;
-  if (target && target.at + 20_000 <= stop) push(target.at + 20_000, { kind: 'void', target: target.id });
+  if (target && target.at + 5_000 <= stop) push(target.at + 5_000, { kind: 'void', target: target.id });
 
   return out.sort((a, b) => a.at - b.at || a.order - b.order).map(({ order: _order, ...a }) => a as NewAction);
 }

@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { AutoRefresh } from '@/app/dashboard/AutoRefresh';
+import { CallPanel } from '@/app/dashboard/CallPanel';
 import { fr } from '@/core/fr';
 import { refereeMessage, whatsappShare } from '@/core/hub';
 import { formatHm } from '@/core/km';
@@ -99,6 +100,8 @@ export default async function Test({ searchParams }: { searchParams: FlashParams
           <form action={stopTest}><ConfirmSubmit label={T.stop} question={T.stopConfirm} className="b b-danger" /></form>
         </div>
       </section>
+
+      <CallPanel settings={s} started={race.startedAt !== null} now={now} back="/admin/test" />
 
       <h2>{T.linksTitle}</h2>
       <ul className="card test-links">

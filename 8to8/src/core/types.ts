@@ -89,15 +89,17 @@ export type Settings = {
   /** Copie chiffrée du mot de passe de l'organisateur, pour la page Jour J. Ne quitte jamais le serveur. */
   vault?: { admin?: string | null };
   /** Pendant une répétition : les vrais horaires de la course, à remettre quand on la vide. */
-  realTimes?: { startAt: number; endAt: number } | null;
+  realTimes?: { startAt: number; endAt: number; roundMin?: number; autoPublishMin?: number } | null;
   /** Test en cours lancé depuis la page Test : ce qu'il a créé et caché, pour tout remettre en place à l'arrêt. */
   test?: TestRecord | null;
+  /** Appel lancé à la main par l'organisateur : tous les tapis saisissent leur chiffre à cette heure, en plus des tours. */
+  call?: { at: number; text: string } | null;
   /** Génération de la course : change quand on la vide, pour refuser les saisies d'une tablette restée sur l'ancienne. */
   epoch?: number;
   screen: ScreenState;
 };
 
-export type ActionKind = 'start' | 'reading' | 'pause' | 'resume' | 'adjust' | 'edit' | 'void' | 'lock' | 'unlock' | 'publish';
+export type ActionKind = 'start' | 'reading' | 'switch' | 'pause' | 'resume' | 'adjust' | 'edit' | 'void' | 'lock' | 'unlock' | 'publish';
 
 /**
  * Dans un relevé, `runnerId` est le coureur sur le tapis APRÈS le relevé. La distance parcourue
@@ -106,6 +108,8 @@ export type ActionKind = 'start' | 'reading' | 'pause' | 'resume' | 'adjust' | '
 export type ActionPayload =
   | { kind: 'start' }
   | { kind: 'reading'; teamId: Id; runnerId: Id; dam: number; reset?: boolean; damBeforeReset?: number }
+  /** Changement de coureur sans relevé : le nom seulement. La distance se partage au relevé suivant, au prorata du temps couru. */
+  | { kind: 'switch'; teamId: Id; runnerId: Id }
   | { kind: 'pause' | 'resume'; teamId?: Id }
   | { kind: 'adjust'; teamId: Id; dam: number; reason: string }
   | { kind: 'edit'; target: Id; dam?: number; runnerId?: Id; newAt?: number }

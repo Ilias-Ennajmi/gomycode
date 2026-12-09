@@ -5,6 +5,7 @@ import { addAdjustment } from './actions';
 import { Alarm } from './Alarm';
 import { AutoRefresh } from './AutoRefresh';
 import { Balance } from './Balance';
+import { CallPanel } from './CallPanel';
 import { loadDashboard } from './data';
 import { Round } from './Round';
 import { HourlyChart } from './HourlyChart';
@@ -30,6 +31,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
       <h1>{D.title}</h1>
       <Flash {...flash} />
       <Alarm items={d.alarms} />
+      <CallPanel settings={data.settings} started={race.startedAt !== null} now={now} back="/dashboard" />
 
       <div className="tiles">
         <div className="tile" data-status={race.status}>

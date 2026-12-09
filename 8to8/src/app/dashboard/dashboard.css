@@ -105,3 +105,4 @@ tr[data-over='true'] td:first-child { font-weight: 700; }
 .share-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
 .share-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .share-acts .b { min-height: 36px; padding: 6px 12px; }
+

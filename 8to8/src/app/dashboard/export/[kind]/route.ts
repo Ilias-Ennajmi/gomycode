@@ -44,10 +44,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
     rows = d.race.effective.flatMap((a) =>
       a.kind === 'reading'
         ? [{
-            heure: formatClock(a.at), equipe: team(a.teamId), coureur_sur_le_tapis: runner(a.runnerId), affichage_km: km(a.dam),
+            heure: formatClock(a.at), equipe: team(a.teamId), coureur_sur_le_tapis: runner(a.runnerId), affichage_km: km(a.dam) as string | number,
             remise_a_zero: a.reset ? 'oui' : '', annule: a.voided ? 'oui' : '', corrige: a.edited ? 'oui' : '', auteur: a.actor, appareil: a.device,
           }]
-        : [],
+        : a.kind === 'switch'
+          ? [{
+              heure: formatClock(a.at), equipe: team(a.teamId), coureur_sur_le_tapis: runner(a.runnerId), affichage_km: '' as string | number,
+              remise_a_zero: '', annule: a.voided ? 'oui' : '', corrige: a.edited ? 'oui' : '', auteur: a.actor, appareil: a.device,
+            }]
+          : [],
     );
   } else {
     return new Response('Introuvable', { status: 404 });

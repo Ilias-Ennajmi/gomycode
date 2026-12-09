@@ -138,11 +138,11 @@ export class MemoryStore implements Store {
       if (a.some((x) => x.refereeId === id)) this.s.referees = this.s.referees.map((r) => (r.id === id ? { ...r, active: false, deactivatedAt: Date.now() } : r));
       else this.s.referees = this.s.referees.filter((r) => r.id !== id);
     } else if (kind === 'runner') {
-      const used = a.some((x) => (x.kind === 'reading' || x.kind === 'edit') && x.runnerId === id);
+      const used = a.some((x) => (x.kind === 'reading' || x.kind === 'switch' || x.kind === 'edit') && x.runnerId === id);
       if (used) this.s.runners = this.s.runners.map((r) => (r.id === id ? { ...r, archived: true } : r));
       else this.s.runners = this.s.runners.filter((r) => r.id !== id);
     } else {
-      const used = a.some((x) => (x.kind === 'reading' || x.kind === 'adjust' || x.kind === 'pause' || x.kind === 'resume') && x.teamId === id);
+      const used = a.some((x) => (x.kind === 'reading' || x.kind === 'switch' || x.kind === 'adjust' || x.kind === 'pause' || x.kind === 'resume') && x.teamId === id);
       if (used) {
         this.s.teams = this.s.teams.map((t) => (t.id === id ? { ...t, archived: true } : t));
         this.s.runners = this.s.runners.map((r) => (r.teamId === id ? { ...r, archived: true } : r));

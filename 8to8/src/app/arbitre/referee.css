@@ -361,3 +361,27 @@
 .pick-suggest { justify-self: center; padding: 2px 10px; border-radius: 999px; background: var(--volt); color: #00003c; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 .call-next { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .call-next .btn { text-decoration: none; display: flex; align-items: center; justify-content: center; }
+
+/* Appel synchronisé : compte à rebours, bip, trente secondes pour saisir. */
+.ref-sync {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--volt, #e6ff00);
+  color: #000064;
+}
+.ref-sync > div { display: flex; flex-direction: column; gap: 2px; }
+.ref-sync span { font: 700 18px/1.2 var(--display); text-transform: uppercase; }
+.ref-sync strong { font: 800 48px/1 var(--display); }
+.ref-sync em { font-style: normal; font-size: 16px; }
+.ref-sync-msg { font-size: 18px; font-weight: 700; }
+.ref-sync[data-phase='now'] { animation: ref-call 0.6s ease-in-out infinite alternate; }
+.ref-sync[data-phase='late'] { background: #5a0f0a; color: #ffd6d2; }
+.ref-sync .btn { flex: 0 0 auto; }
+.ref-sync .btn-accent { background: #000064; color: var(--volt); }

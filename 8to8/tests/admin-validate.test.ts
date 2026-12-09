@@ -66,7 +66,7 @@ describe('réglages', () => {
     expect(validateSettings({ ...form, minTeamSize: '9' })).toEqual({ error: fr.admin.errSizes });
   });
   it('refuse un tour trop court ou un mode de photo inconnu', () => {
-    expect(validateSettings({ ...form, roundMin: '2' })).toEqual({ error: fr.admin.errNumber });
+    expect(validateSettings({ ...form, roundMin: '0', autoPublishMin: '0' })).toEqual({ error: fr.admin.errNumber });
     expect(validateSettings({ ...form, proof: 'peut-être' })).toEqual({ error: fr.admin.errNumber });
   });
   it('refuse une publication automatique qui tomberait après le tour suivant', () => {

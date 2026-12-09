@@ -6,6 +6,7 @@ type Publish = Action & { kind: 'publish' };
 export function teamOfAction(a: Action, byId: Map<Id, Action>): Id | null {
   switch (a.kind) {
     case 'reading':
+    case 'switch':
     case 'adjust':
       return a.teamId;
     case 'pause':

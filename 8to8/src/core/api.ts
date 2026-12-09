@@ -52,6 +52,9 @@ function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAc
       }
       return a;
     }
+    case 'switch':
+      if (!team(raw.teamId) || !runnerIn(raw.runnerId, raw.teamId)) return null;
+      return { ...base, kind: 'switch', teamId: raw.teamId as Id, runnerId: raw.runnerId as Id };
     case 'adjust':
       if (!team(raw.teamId) || !isInt(raw.dam, -MAX_DAM, MAX_DAM) || raw.dam === 0) return null;
       if (typeof raw.reason !== 'string' || !isStr(raw.reason.trim(), 200)) return null;
@@ -102,10 +105,10 @@ function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: numbe
   const late = !ref.active;
   if (late && !(ref.deactivatedAt && a.at <= ref.deactivatedAt && now - ref.deactivatedAt <= DRAIN_MS)) return null;
   let teamId: Id | undefined;
-  if (a.kind === 'reading' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
+  if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
   else if (a.kind === 'void' || a.kind === 'edit') {
     const t = targets.get(a.target);
-    if (t && (t.kind === 'reading' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
+    if (t && (t.kind === 'reading' || t.kind === 'switch' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
   }
   if (teamId === undefined) return null;
   if (teamId === ref.teamId) return late ? { ...a, refereeId: ref.id, flag: 'reassigned' } : { ...a, refereeId: ref.id };
@@ -172,7 +175,7 @@ export function refereeView(data: RaceData, actor: Actor) {
       const t = byId.get(a.target);
       return !!t && t.kind !== 'edit' && t.kind !== 'void' && mine(t);
     }
-    if (a.kind === 'reading' || a.kind === 'adjust') return a.teamId === me.teamId;
+    if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'adjust') return a.teamId === me.teamId;
     if (a.kind === 'pause' || a.kind === 'resume') return a.teamId === undefined || a.teamId === me.teamId;
     return true;
   };

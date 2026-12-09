@@ -52,6 +52,31 @@ function emptyTeam(teamId: Id): TeamRace {
   };
 }
 
+/**
+ * Partage la distance gagnée entre deux relevés entre les relais qui couvrent cette période, au prorata du temps
+ * couru par chacun. Un seul relais : il prend tout. Le total de l'équipe ne change jamais, au décamètre près.
+ */
+function shareChunk(stints: Stint[], c: { from: number; to: number; dam: number }, active: (from: number, to: number) => number): void {
+  const parts = stints.map((s) => active(Math.max(c.from, s.startAt), Math.min(c.to, s.endAt ?? c.to)));
+  const total = parts.reduce((n, x) => n + x, 0);
+  if (total <= 0) {
+    // Aucun temps couru mesurable (relevés hors course) : au relais en place juste avant le relevé.
+    const holder = [...stints].reverse().find((s) => s.startAt < c.to) ?? stints[0];
+    if (holder) holder.dam += c.dam;
+    return;
+  }
+  let given = 0;
+  let biggest = 0;
+  parts.forEach((ms, i) => {
+    if (ms <= 0) return;
+    const share = Math.floor((c.dam * ms) / total);
+    stints[i].dam += share;
+    given += share;
+    if (ms > parts[biggest]) biggest = i;
+  });
+  stints[biggest].dam += c.dam - given;
+}
+
 /** Applique corrections et annulations, puis trie. */
 export function effectiveActions(actions: Action[]): EffectiveAction[] {
   const sorted = [...actions].sort(byTime);
@@ -70,6 +95,8 @@ export function effectiveActions(actions: Action[]): EffectiveAction[] {
       if (a.newAt !== undefined) t.at = a.newAt;
       if (t.kind === 'reading') {
         if (a.dam !== undefined) t.dam = a.dam;
+        if (a.runnerId !== undefined) t.runnerId = a.runnerId;
+      } else if (t.kind === 'switch') {
         if (a.runnerId !== undefined) t.runnerId = a.runnerId;
       } else if (t.kind === 'adjust' && a.dam !== undefined) {
         t.dam = a.dam;
@@ -143,7 +170,7 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
   for (const t of teams) out[t.id] = emptyTeam(t.id);
 
   const ids = new Set<Id>(teams.map((t) => t.id));
-  for (const a of live) if (a.kind === 'reading' || a.kind === 'adjust') ids.add(a.teamId);
+  for (const a of live) if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'adjust') ids.add(a.teamId);
 
   for (const teamId of ids) {
     const T = (out[teamId] ??= emptyTeam(teamId));
@@ -152,20 +179,32 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
     T.paused = own.open;
     T.pausedMs = startedAt === null ? 0 : overlap(startedAt, horizon, merge(own.list));
 
-    let open: Stint | null = null;
     let prevAt = 0;
     let prevDevice = '';
     let prevReferee: Id | null = null;
+    /** Distance gagnée entre deux relevés : partagée ensuite entre les relais, au prorata du temps couru. */
+    const chunks: { from: number; to: number; dam: number }[] = [];
+    /** Le relais en cours : le dernier ouvert. */
+    const current = (): Stint | undefined => T.stints[T.stints.length - 1];
+    const openStint = (runnerId: Id, at: number, actionId: Id) => {
+      const was = current();
+      if (was) was.endAt = at;
+      T.stints.push({ runnerId, startAt: at, endAt: null, dam: 0, runMs: 0, openingActionId: actionId });
+    };
     for (const a of live) {
       if (a.kind === 'adjust' && a.teamId === teamId) {
         T.adjustDam += a.dam;
         credits.push({ at: a.at, from: a.at, teamId, dam: a.dam, actionId: a.id, adjust: true });
       }
+      if (a.kind === 'switch' && a.teamId === teamId) {
+        if (current()?.runnerId !== a.runnerId) openStint(a.runnerId, a.at, a.id);
+        continue;
+      }
       if (a.kind !== 'reading' || a.teamId !== teamId) continue;
 
-      if (open === null || T.lastDam === null) {
-        open = { runnerId: a.runnerId, startAt: a.at, endAt: null, dam: 0, runMs: 0, openingActionId: a.id };
-        T.stints.push(open);
+      if (T.lastDam === null) {
+        // Premier relevé : le chiffre de départ. Il ouvre le relais, sauf si ce coureur est déjà annoncé.
+        if (current()?.runnerId !== a.runnerId) openStint(a.runnerId, a.at, a.id);
         T.lastDam = a.dam;
       } else {
         let credit = 0;
@@ -190,13 +229,12 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
         }
         if (credit > settings.maxJumpDam) T.anomalies.push({ actionId: a.id, kind: 'jump' });
 
-        open.dam += credit;
-        if (credit > 0) credits.push({ at: a.at, from: Math.min(prevAt, a.at), teamId, dam: credit, actionId: a.id, adjust: false });
-        if (a.runnerId !== open.runnerId) {
-          open.endAt = a.at;
-          open = { runnerId: a.runnerId, startAt: a.at, endAt: null, dam: 0, runMs: 0, openingActionId: a.id };
-          T.stints.push(open);
+        if (credit > 0) {
+          chunks.push({ from: Math.min(prevAt, a.at), to: a.at, dam: credit });
+          credits.push({ at: a.at, from: Math.min(prevAt, a.at), teamId, dam: credit, actionId: a.id, adjust: false });
         }
+        // Ancienne façon : un relevé avec un autre coureur vaut aussi changement, après le relevé.
+        if (current()?.runnerId !== a.runnerId) openStint(a.runnerId, a.at, a.id);
       }
       prevAt = a.at;
       prevDevice = a.device;
@@ -206,9 +244,11 @@ export function computeRace(settings: Settings, teams: Team[], actions: Action[]
 
     const until = Math.min(now, freeze?.[teamId] ?? now);
     for (const s of T.stints) s.runMs = activeMs(s.startAt, s.endAt ?? Math.max(s.startAt, until), pauses);
-    if (open) {
-      T.currentRunnerId = open.runnerId;
-      T.currentSince = open.startAt;
+    for (const c of chunks) shareChunk(T.stints, c, (from, to) => activeMs(from, to, pauses));
+    const last = T.stints[T.stints.length - 1];
+    if (last && last.endAt === null) {
+      T.currentRunnerId = last.runnerId;
+      T.currentSince = last.startAt;
     }
     T.totalDam = T.stints.reduce((sum, s) => sum + s.dam, 0) + T.adjustDam;
   }

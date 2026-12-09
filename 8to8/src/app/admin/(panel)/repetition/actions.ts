@@ -52,7 +52,7 @@ async function launch(store: Store, setup: TestSetup, real: { startAt: number; e
   const endAt = startAt + setup.minutes * MIN;
   const current = await store.load();
   await store.wipeRace();
-  await store.saveSettings({ startAt, endAt, rehearsal: true, realTimes: real, test, epoch: now, screen: { ...current.settings.screen, podiumAt: null, forced: null, banner: null } });
+  await store.saveSettings({ startAt, endAt, rehearsal: true, realTimes: real, test, epoch: now, call: null, screen: { ...current.settings.screen, podiumAt: null, forced: null, banner: null } });
   if (setup.startNow) await store.append(goNow(await store.load(), now), 'admin');
 }
 
@@ -116,8 +116,10 @@ async function endTest(store: Store, data: RaceData) {
   }
   const real = data.settings.realTimes;
   await store.saveSettings({
-    rehearsal: false, realTimes: null, test: null, epoch: Date.now(),
+    rehearsal: false, realTimes: null, test: null, epoch: Date.now(), call: null,
     ...(real ? { startAt: real.startAt, endAt: real.endAt } : {}),
+    // Intervalle des appels changé pendant le test : on remet celui de la vraie course.
+    ...(real?.roundMin !== undefined ? { roundMin: real.roundMin, autoPublishMin: real.autoPublishMin ?? data.settings.autoPublishMin } : {}),
     screen: { ...data.settings.screen, podiumAt: null, forced: null, banner: null },
   });
 }
@@ -146,7 +148,7 @@ export async function startRehearsal(form: FormData) {
   const settings = { ...data.settings, startAt, endAt: startAt + duration };
 
   await store.wipeRace();
-  await store.saveSettings({ startAt, endAt: settings.endAt, rehearsal: true, realTimes: real, test: data.settings.test ?? null, epoch: now, screen: { ...data.settings.screen, podiumAt: null, forced: null, banner: null } });
+  await store.saveSettings({ startAt, endAt: settings.endAt, rehearsal: true, realTimes: real, test: data.settings.test ?? null, epoch: now, call: null, screen: { ...data.settings.screen, podiumAt: null, forced: null, banner: null } });
   const actions = simulate({ ...data, settings, actions: [] }, now, Math.floor(now / 1000) % 100_000);
   for (let i = 0; i < actions.length; i += 400) await store.append(actions.slice(i, i + 400), 'admin');
   // Tout est publié jusqu'au dernier tour : il reste quelques relevés en attente pour essayer la publication.

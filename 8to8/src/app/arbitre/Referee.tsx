@@ -10,7 +10,7 @@ import { fr } from '@/core/fr';
 import { checkReading } from '@/core/guards';
 import { formatDuration, formatKm, formatMinSec, formatMinutes, parseKm } from '@/core/km';
 import { computeRace, type EffectiveAction, type TeamRace } from '@/core/race';
-import { currentRound, roundAt, ROUND_EARLY_MS } from '@/core/rounds';
+import { CALL_WINDOW_MS, callPhase, type CallPhase } from '@/core/rounds';
 import { minStintMs, pickHints, type PickHint } from '@/core/stats';
 import { phoneLinks } from '@/core/phone';
 import { formatClock, withClockTime } from '@/core/time';
@@ -30,6 +30,34 @@ const RING_EVERY_MS = 45_000;
 
 /** Ce que renvoie /api/referee : la course, limitée au tapis de l'arbitre, et qui il est (`null` pour l'organisateur). */
 type RefData = RaceData & { me: { id: Id; name: string; teamId: Id } | null };
+
+/** Marge, après les trente secondes, pour finir la saisie commencée (confirmation d'un chiffre douteux). */
+const STAMP_GRACE_MS = 15_000;
+
+/** Bip court du compte à rebours. */
+function tick(freq = 660): void {
+  try {
+    navigator.vibrate?.(80);
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = freq;
+    g.gain.value = 0.2;
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.12);
+    setTimeout(() => void ctx.close(), 600);
+  } catch {
+    // Pas de son : le compte à rebours reste à l'écran.
+  }
+}
+
+/** Le coureur qui était sur le tapis à cet instant. */
+function runnerAt(R: TeamRace, at: number): Id | null {
+  return [...R.stints].reverse().find((x) => x.startAt <= at)?.runnerId ?? R.currentRunnerId;
+}
 
 /** Bip et vibration. Le son ne part que si l'arbitre a déjà touché l'écran, ce qui est toujours le cas en course. */
 function ring(): void {
@@ -53,12 +81,13 @@ function ring(): void {
   }
 }
 
-type Purpose = 'switch' | 'first' | 'update' | 'final' | 'reset';
+type Purpose = 'switch' | 'first' | 'update' | 'final' | 'reset' | 'call';
 type Sheet =
   | null
   | { step: 'runner'; teamId: Id; purpose: 'switch' | 'first' }
-  | { step: 'keypad'; teamId: Id; runnerId: Id; purpose: Purpose }
-  | { step: 'confirm'; teamId: Id; runnerId: Id; purpose: Purpose; dam: number; check: 'lower' | 'speed' | 'jump' }
+  /** `stamp` : chiffre demandé par un appel, daté de l'heure du bip s'il arrive dans les trente secondes. */
+  | { step: 'keypad'; teamId: Id; runnerId: Id; purpose: Purpose; stamp?: number }
+  | { step: 'confirm'; teamId: Id; runnerId: Id; purpose: Purpose; dam: number; check: 'lower' | 'speed' | 'jump'; stamp?: number }
   | { step: 'before'; teamId: Id; runnerId: Id; dam: number }
   | { step: 'history'; teamId: Id }
   | { step: 'editDam'; teamId: Id; target: Id; current: number }
@@ -219,8 +248,8 @@ function useRefereeData() {
     };
   }, []);
 
-  const act = useCallback((p: ActionPayload): Id => {
-    const a = { ...p, id: uid(), at: clock.now(), device: device.current } as NewAction;
+  const act = useCallback((p: ActionPayload, at?: number): Id => {
+    const a = { ...p, id: uid(), at: at ?? clock.now(), device: device.current } as NewAction;
     queue.current?.enqueue(a);
     setPending(queue.current?.pending() ?? []);
     wake.current();
@@ -253,7 +282,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const now = useNow(1000);
   const [selected, setSelected] = useState<Id | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [undo, setUndo] = useState<{ id: Id; until: number } | null>(null);
+  const [undo, setUndo] = useState<{ id: Id; until: number; text?: string } | null>(null);
   // Relevé qui attend sa photo justificative, et relevés déjà photographiés depuis ce téléphone.
   const [proofFor, setProofFor] = useState<Id | null>(null);
   const [proofState, setProofState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
@@ -302,22 +331,70 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   // Temps couru par chacun et coureur suggéré, pour choisir le prochain sans déséquilibrer l'équipe.
   const hints = (teamId: Id): Map<Id, PickHint> | null => (data && race ? pickHints(data.settings, race, data.runners, teamId, now) : null);
 
-  // Ce qui réclame une saisie : le tour de contrôle en cours, ou une relance de l'organisateur.
+  // Ce qui réclame une saisie en dehors des appels : une relance de l'organisateur.
   const calls = useMemo(() => {
     if (!data || !race || race.startedAt === null || race.locked) return [];
-    const s = data.settings;
-    const k = currentRound(s, now);
     const out: { teamId: Id; kind: 'round' | 'nudge'; at: number; text: string }[] = [];
     for (const t of data.teams) {
       if (t.archived) continue;
       const last = race.teams[t.id]?.lastReadingAt ?? 0;
       if (race.teams[t.id]?.lastDam == null) continue;
       const nudge = data.nudges.filter((n) => n.teamId === t.id && n.at > last).sort((a, b) => b.at - a.at)[0];
+      // Les tours passent désormais par l'appel synchronisé (compte à rebours, bip, clavier) : ici, les relances seulement.
       if (nudge) out.push({ teamId: t.id, kind: 'nudge', at: nudge.at, text: nudge.text });
-      else if (k !== null && k >= 1 && now < s.endAt && last < roundAt(s, k) - ROUND_EARLY_MS) out.push({ teamId: t.id, kind: 'round', at: roundAt(s, k), text: '' });
     }
     return out;
   }, [data, race, now]);
+
+  // Appel synchronisé, pour le tapis de l'arbitre : compte à rebours, bip, clavier ouvert, trente secondes.
+  const cp: CallPhase | null = useMemo(() => {
+    if (!data?.me || !race || race.locked) return null;
+    const R = race.teams[data.me.teamId];
+    if (!R || R.lastDam === null || R.paused) return null;
+    return callPhase(data.settings, race.startedAt, R.lastReadingAt, now);
+  }, [data, race, now]);
+
+  const openCall = useCallback((p: CallPhase) => {
+    if (!data?.me || !race) return;
+    const teamId = data.me.teamId;
+    const R = race.teams[teamId];
+    const runnerId = p.phase === 'now' ? runnerAt(R, p.call.at) : R.currentRunnerId;
+    if (!runnerId) return;
+    setSheet({ step: 'keypad', teamId, runnerId, purpose: 'call', stamp: p.phase === 'now' ? p.call.at : undefined });
+  }, [data, race]);
+
+  const openCallRef = useRef<((p: CallPhase) => void) | null>(null);
+  openCallRef.current = (p: CallPhase) => {
+    if (sheet && (sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before')) return;
+    openCall(p);
+  };
+  const ticked = useRef('');
+  const opened = useRef<number | null>(null);
+  useEffect(() => {
+    if (!cp) return;
+    if (cp.phase === 'soon') {
+      const sec = Math.ceil(cp.leftMs / 1000);
+      const key = `${cp.call.at}:${sec}`;
+      if ((sec === 60 || sec === 10 || sec <= 3) && ticked.current !== key) {
+        ticked.current = key;
+        tick(sec <= 3 ? 880 : 660);
+      }
+    } else if (cp.phase === 'now' && opened.current !== cp.call.at) {
+      // Le bip : le clavier s'ouvre tout seul, sauf sur une saisie déjà commencée.
+      opened.current = cp.call.at;
+      ring();
+      openCallRef.current?.(cp);
+    }
+  }, [cp]);
+
+  useEffect(() => {
+    // En retard : ça sonne de nouveau régulièrement, jusqu'au chiffre.
+    if (cp?.phase !== 'late') return;
+    const key = `late:${cp.call.at}`;
+    if (rung.current.key === key && Date.now() - rung.current.at < RING_EVERY_MS) return;
+    rung.current = { key, at: Date.now() };
+    ring();
+  }, [cp]);
 
   useEffect(() => {
     // Seul un arbitre de tapis est sonné : l'organisateur, lui, voit les six tapis dans son tableau.
@@ -347,15 +424,16 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const describe = (a?: NewAction): string => {
     if (!a) return '';
     const t = 'teamId' in a && a.teamId ? (data.teams.find((x) => x.id === a.teamId)?.name ?? '') : '';
+    if (a.kind === 'switch') return `(${t}, ${name(runner(a.runnerId))}, ${formatClock(a.at)})`;
     return a.kind === 'reading' ? `(${t}, ${formatKm(a.dam)} ${fr.common.km}, ${formatClock(a.at)})` : `(${formatClock(a.at)})`;
   };
   /** Dernier relevé valable d'une équipe : celui qu'il faut corriger quand le nouveau chiffre paraît trop bas. */
   const lastReading = (teamId: Id) => [...race.effective].reverse().find((a) => a.kind === 'reading' && a.teamId === teamId && !a.voided);
 
-  const record = (p: ActionPayload) => {
-    const id = act(p);
-    if (p.kind === 'reading' && next[p.teamId] === p.runnerId) plan(p.teamId, null);
-    setUndo({ id, until: Date.now() + UNDO_MS });
+  const record = (p: ActionPayload, at?: number) => {
+    const id = act(p, at);
+    if ((p.kind === 'reading' || p.kind === 'switch') && next[p.teamId] === p.runnerId) plan(p.teamId, null);
+    setUndo({ id, until: Date.now() + UNDO_MS, text: p.kind === 'switch' ? `${T.switchedTo} ${name(runner(p.runnerId))}` : undefined });
     if (p.kind === 'reading' && data.settings.proof !== 'off') {
       setProofFor(id);
       setProofState('idle');
@@ -375,12 +453,16 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     }
   };
 
+  /** L'heure du bip si le chiffre arrive à temps (avec une marge pour la confirmation), sinon maintenant. */
+  const stampAt = (stamp?: number) => (stamp !== undefined && clock.now() <= stamp + CALL_WINDOW_MS + STAMP_GRACE_MS ? stamp : clock.now());
+
   const submitDam = (s: Extract<Sheet, { step: 'keypad' }>, dam: number) => {
     const prev = race.teams[s.teamId];
     if (s.purpose === 'reset') return setSheet({ step: 'before', teamId: s.teamId, runnerId: s.runnerId, dam });
-    const check = checkReading(prev, dam, clock.now(), data.settings);
-    if (check !== 'ok') return setSheet({ step: 'confirm', teamId: s.teamId, runnerId: s.runnerId, purpose: s.purpose, dam, check });
-    record({ kind: 'reading', teamId: s.teamId, runnerId: s.runnerId, dam });
+    const check = checkReading(prev, dam, stampAt(s.stamp), data.settings);
+    const at = stampAt(s.stamp);
+    if (check !== 'ok') return setSheet({ step: 'confirm', teamId: s.teamId, runnerId: s.runnerId, purpose: s.purpose, dam, check, stamp: s.stamp });
+    record({ kind: 'reading', teamId: s.teamId, runnerId: s.runnerId, dam }, at);
   };
 
   const ask = (title: string, text: string, yes: string, onYes: () => void, danger = false) =>
@@ -461,6 +543,18 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       )}
       {me && race.status === 'before' && !locked && noBaseline.length === 0 && <p className="ref-banner" data-tone="info">{T.waitStart}</p>}
       {me && locked && <p className="ref-banner" data-tone="info">{T.lockedMine}</p>}
+      {me && cp && !(cp.phase === 'now' && sheet?.step === 'keypad' && sheet.purpose === 'call') && (
+        <div className="ref-sync" data-phase={cp.phase} role="alert">
+          <div>
+            <span>{cp.phase === 'soon' ? T.sync.soonTitle(formatClock(cp.call.at)) : cp.phase === 'now' ? T.sync.nowTitle : T.sync.lateTitle}</span>
+            {cp.phase === 'soon' && <strong className="num">{formatDuration(cp.leftMs)}</strong>}
+            {cp.phase === 'now' && <strong className="num">{T.sync.nowLeft(formatDuration(cp.leftMs))}</strong>}
+            <em>{cp.phase === 'late' ? T.sync.lateText : T.sync.soonText}</em>
+            {cp.call.text && <b className="ref-sync-msg">{cp.call.text}</b>}
+          </div>
+          {cp.phase !== 'soon' && <button className="btn btn-accent btn-big" onClick={() => openCall(cp)}>{T.sync.open}</button>}
+        </div>
+      )}
       {me && calls.map((c) => (
         <div key={`${c.kind}${c.at}`} className="ref-call" role="alert">
           <div>
@@ -527,7 +621,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               onHistory={() => setSheet({ step: 'history', teamId: team.id })}
               planned={next[team.id] !== race.teams[team.id].currentRunnerId ? runnersOf(team.id).find((r) => r.id === next[team.id]) : undefined}
               onPlan={() => setSheet({ step: 'plan', teamId: team.id })}
-              onSwitchPlanned={(runnerId) => guardSwitch(team.id, () => setSheet({ step: 'keypad', teamId: team.id, runnerId, purpose: 'switch' }))}
+              onSwitchPlanned={(runnerId) => guardSwitch(team.id, () => record({ kind: 'switch', teamId: team.id, runnerId }))}
               minLeft={race.status === 'running' && !race.teams[team.id].paused ? Math.max(0, minStint - stintMs(race.teams[team.id], race.startedAt, now, data.settings.endAt)) : 0}
               lastBy={refName(lastReading(team.id)?.refereeId)}
             />
@@ -537,7 +631,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
 
       {undo && undo.until > Date.now() && !locked && (
         <div className="ref-undo" role="status">
-          <span>{T.saved}</span>
+          <span>{undo.text ?? T.saved}</span>
           <button className="btn btn-ghost btn-small" onClick={() => { act({ kind: 'void', target: undo.id }); setUndo(null); }}>{T.undo}</button>
         </div>
       )}
@@ -564,7 +658,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                     const hint = hints(sheet.teamId)?.get(r.id);
                     const isCurrent = r.id === race.teams[sheet.teamId].currentRunnerId;
                     return (
-                      <button key={r.id} className="runner-pick" data-suggested={hint?.suggested || undefined} disabled={isCurrent} onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: r.id, purpose: sheet.purpose })}>
+                      <button key={r.id} className="runner-pick" data-suggested={hint?.suggested || undefined} disabled={isCurrent} onClick={() => (sheet.purpose === 'switch' ? record({ kind: 'switch', teamId: sheet.teamId, runnerId: r.id }) : setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: r.id, purpose: sheet.purpose }))}>
                         <Avatar photoId={r.photoId} firstName={r.firstName} lastName={r.lastName} color={teamColor(teams, sheet.teamId)} size={72} />
                         <strong>{r.firstName}</strong>
                         <span>{r.lastName}</span>
@@ -581,10 +675,13 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             {sheet.step === 'keypad' && (
               <>
                 <SheetHead
-                  title={sheet.purpose === 'final' ? T.typeFinal : sheet.purpose === 'reset' ? T.typeAfterReset : T.typeDisplay}
-                  sub={`${teams.find((t) => t.id === sheet.teamId)?.name} · ${name(runner(sheet.runnerId))}`}
+                  title={sheet.purpose === 'call' ? T.sync.typeNow : sheet.purpose === 'final' ? T.typeFinal : sheet.purpose === 'reset' ? T.typeAfterReset : T.typeDisplay}
+                  sub={sheet.stamp !== undefined
+                    ? (now <= sheet.stamp + CALL_WINDOW_MS ? T.sync.typeLeft(formatDuration(sheet.stamp + CALL_WINDOW_MS - now), formatClock(sheet.stamp)) : T.sync.typeLate)
+                    : `${teams.find((t) => t.id === sheet.teamId)?.name} · ${name(runner(sheet.runnerId))}`}
                   onClose={() => setSheet(null)}
                 />
+                {sheet.purpose === 'call' && cp?.call.text && <p className="ref-sync-msg sheet-text">{cp.call.text}</p>}
                 <Keypad
                   hint={race.teams[sheet.teamId].lastDam === null ? null : `${T.lastReading} : ${formatKm(race.teams[sheet.teamId].lastDam as number)} ${fr.common.km}`}
                   onSubmit={(dam) => submitDam(sheet, dam)}
@@ -604,7 +701,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                       )}
                 </p>
                 <div className={sheet.check === 'lower' ? 'sheet-actions sheet-actions-stack' : 'sheet-actions'}>
-                  <button className={sheet.check === 'lower' ? 'btn btn-accent' : 'btn btn-ghost'} onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: sheet.runnerId, purpose: sheet.purpose })}>
+                  <button className={sheet.check === 'lower' ? 'btn btn-accent' : 'btn btn-ghost'} onClick={() => setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: sheet.runnerId, purpose: sheet.purpose, stamp: sheet.stamp })}>
                     {sheet.check === 'lower' ? T.lowerMine : T.fix}
                   </button>
                   {sheet.check === 'lower' && (
@@ -623,7 +720,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                       {T.lowerYes}
                     </button>
                   ) : (
-                    <button className="btn btn-accent" onClick={() => record({ kind: 'reading', teamId: sheet.teamId, runnerId: sheet.runnerId, dam: sheet.dam })}>
+                    <button className="btn btn-accent" onClick={() => record({ kind: 'reading', teamId: sheet.teamId, runnerId: sheet.runnerId, dam: sheet.dam }, stampAt(sheet.stamp))}>
                       {T.bigYes}
                     </button>
                   )}
@@ -647,7 +744,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               <>
                 <SheetHead title={`${T.history} · ${teams.find((t) => t.id === sheet.teamId)?.name}`} onClose={() => setSheet(null)} />
                 <History
-                  readings={race.effective.filter((a) => a.kind === 'reading' && a.teamId === sheet.teamId).reverse()}
+                  readings={race.effective.filter((a) => (a.kind === 'reading' || a.kind === 'switch') && a.teamId === sheet.teamId).reverse()}
                   runnerName={(id) => name(runner(id))} pendingIds={pendingIds} locked={locked}
                   anomalies={race.teams[sheet.teamId].anomalies}
                   onEditDam={(a) => setSheet({ step: 'editDam', teamId: sheet.teamId, target: a.id, current: a.kind === 'reading' ? a.dam : 0 })}
@@ -846,6 +943,30 @@ function History(p: {
   return (
     <ul className="history">
       {p.readings.map((a, i) => {
+        if (a.kind === 'switch') {
+          // Changement de coureur : le nom seulement. On peut corriger le coureur, l'heure, ou l'annuler.
+          return (
+            <li key={a.id} data-voided={a.voided}>
+              <div className="history-main">
+                <span className="num history-time">{formatClock(a.at)}</span>
+                <strong>{T.switchedTo}</strong>
+                <span>{p.runnerName(a.runnerId)}</span>
+                <span className="history-tags">
+                  {a.edited && <i>{T.edited}</i>}
+                  {a.voided && <i>{T.voided}</i>}
+                  {p.pendingIds.has(a.id) && <i>{T.waiting}</i>}
+                </span>
+              </div>
+              {!a.voided && !p.locked && (
+                <div className="history-actions">
+                  <button className="btn btn-ghost btn-small" onClick={() => p.onEditRunner(a)}>{T.editRunner}</button>
+                  <button className="btn btn-ghost btn-small" onClick={() => p.onEditTime(a)}>{T.editTime}</button>
+                  <button className="btn btn-ghost btn-small" onClick={() => p.onVoid(a)}>{fr.common.cancel}</button>
+                </div>
+              )}
+            </li>
+          );
+        }
         if (a.kind !== 'reading') return null;
         const flags = p.anomalies.filter((x) => x.actionId === a.id).map((x) => T.anomaly[x.kind]);
         return (
