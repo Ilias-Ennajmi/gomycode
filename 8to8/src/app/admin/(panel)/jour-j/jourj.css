@@ -60,3 +60,18 @@
   .hub-ref img, .hub-noqr { width: 180px; height: 180px; }
   .hub-acts .b { flex: 1 1 auto; }
 }
+.hub-checks > summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; cursor: pointer; list-style: none; min-height: 44px; }
+.hub-checks > summary::-webkit-details-marker { display: none; }
+.hub-checks > summary::after { content: '▾'; margin-left: auto; transition: transform .15s; }
+.hub-checks[open] > summary::after { transform: rotate(180deg); }
+.hub-checks[open] > summary { margin-bottom: 10px; }
+.hub-checks-title { font-size: 1.2rem; font-weight: 700; }
+.hub-checks-sum { padding: 4px 10px; border-radius: 999px; background: #fff4c2; color: #5b4500; font-weight: 600; font-size: .9rem; }
+.hub-checks-sum[data-ok='true'] { background: #dff5ea; color: #0b4f33; }
+.hub-refs-sum { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 24px; }
+.hub-refs-sum h2 { margin: 0 0 4px; }
+.hub a.b-main { color: var(--white); }
+.ref-more { margin-top: 8px; }
+.ref-more > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: inline-flex; align-items: center; }
+.ref-more-body { padding: 8px 0; display: grid; gap: 8px; }
+.hub > .hub-acts { margin-bottom: 16px; }

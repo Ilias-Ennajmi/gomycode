@@ -16,7 +16,7 @@ const HOUR = 3_600_000;
 
 function back(flag: 'ok' | 'err', message: string): never {
   revalidatePath('/', 'layout');
-  redirect(`/admin/reglages?${flag}=${encodeURIComponent(message)}#test`);
+  redirect(`/admin/test?${flag}=${encodeURIComponent(message)}`);
 }
 
 /** Où placer « maintenant » dans la course fictive : temps écoulé depuis le départ (négatif = avant le départ). */

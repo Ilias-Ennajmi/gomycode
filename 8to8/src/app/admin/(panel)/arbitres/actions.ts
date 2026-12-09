@@ -16,10 +16,10 @@ function back(query: string): never {
   revalidatePath('/admin', 'layout');
   redirect(`/admin/arbitres?${query}`);
 }
-/** Le code tout neuf voyage dans un cookie de deux minutes, pas dans l'adresse : il ne reste ni dans l'historique ni dans les journaux. */
-async function show(id: string, code: string): Promise<never> {
-  (await cookies()).set('e8_code', `${id}:${code}`, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/admin/arbitres', maxAge: 120 });
-  back('shown=1');
+/** Retour sur la ligne de l'arbitre, où son code (relu depuis sa copie chiffrée) s'affiche déjà. */
+function showRow(id: string, message: string): never {
+  revalidatePath('/admin', 'layout');
+  redirect(`/admin/arbitres?ok=${encodeURIComponent(message)}#arbitre-${id}`);
 }
 const ok = (): never => back(`ok=${encodeURIComponent(fr.admin.saved)}`);
 const err = (m: string): never => back(`err=${encodeURIComponent(m)}`);
@@ -43,10 +43,10 @@ export async function createReferee(form: FormData) {
   const teamId = str(form, 'teamId');
   if (name.length < 1 || name.length > 40) err(A.errName);
   if (!data.teams.some((t) => t.id === teamId && !t.archived)) err(A.errTeam);
-  const { code, codeHash, codeSeal } = freshCode(data.referees);
+  const { codeHash, codeSeal } = freshCode(data.referees);
   const id = randomUUID();
   await store.saveReferee({ id, name, teamId, codeHash, codeSeal, active: true, sort: data.referees.length, gen: 1 });
-  await show(id, code);
+  showRow(id, A.created(name));
 }
 
 export async function updateReferee(form: FormData) {
@@ -73,14 +73,9 @@ export async function regenerateCode(form: FormData) {
   const r = data.referees.find((x) => x.id === str(form, 'id'));
   if (!r) err(A.errGone);
   const ref = r as Referee;
-  const { code, codeHash, codeSeal } = freshCode(data.referees.filter((x) => x.id !== ref.id));
+  const { codeHash, codeSeal } = freshCode(data.referees.filter((x) => x.id !== ref.id));
   await store.saveReferee({ ...ref, codeHash, codeSeal, gen: ref.gen + 1 });
-  // Depuis la page Jour J : on y revient, le nouveau code s'y affiche déjà.
-  if (str(form, 'back') === 'jourj') {
-    revalidatePath('/admin', 'layout');
-    redirect(`/admin/jour-j?ok=${encodeURIComponent(A.regenerated(ref.name))}#arbitre-${ref.id}`);
-  }
-  await show(ref.id, code);
+  showRow(ref.id, A.regenerated(ref.name));
 }
 
 export async function setRefereeActive(form: FormData) {

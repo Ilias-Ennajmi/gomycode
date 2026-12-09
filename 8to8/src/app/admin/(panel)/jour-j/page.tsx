@@ -2,16 +2,15 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { AutoRefresh } from '@/app/dashboard/AutoRefresh';
 import { fr } from '@/core/fr';
-import { hubChecks, refereeMessage, whatsappShare } from '@/core/hub';
+import { hubChecks, whatsappShare } from '@/core/hub';
 import { publicUrl } from '@/core/origin';
 import { computeRace } from '@/core/race';
 import { openSecret } from '@/core/session';
 import { getStore } from '@/core/store';
 import { formatClock, formatLongDate } from '@/core/time';
 import { Flash, type FlashParams } from '../../Flash';
-import { regenerateCode } from '../arbitres/actions';
 import { rememberPassword } from './actions';
-import { ConfirmSubmit, CopyButton, QrToggle, RefreshButton, Secret } from './Tools';
+import { CopyButton, QrToggle, RefreshButton, Secret } from '../../Tools';
 import './jourj.css';
 
 const H = fr.hub;
@@ -35,7 +34,10 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
   const status = computeRace(s, data.teams, data.actions, now).status;
   const password = openSecret(s.vault?.admin);
   const checks = hubChecks(data, { now, adminSaved: password !== null });
-  const teams = data.teams.filter((t) => !t.archived).sort((a, b) => a.treadmill - b.treadmill);
+  const live = new Set(data.teams.filter((t) => !t.archived).map((t) => t.id));
+  const refs = data.referees.filter((r) => r.active && live.has(r.teamId));
+  const ready = refs.filter((r) => openSecret(r.codeSeal) !== null).length;
+  const todo = checks.filter((c) => !c.ok).length;
   const hhmm = (t: number) => formatClock(t).slice(0, 5).replace(':', ' h ');
 
   return (
@@ -54,8 +56,11 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
       </header>
       <Flash {...flash} />
 
-      <section className="card hub-checks" aria-labelledby="checks">
-        <h2 id="checks">{H.checksTitle}</h2>
+      <details className="card hub-checks" open={todo > 0}>
+        <summary>
+          <span className="hub-checks-title">{H.checksTitle}</span>
+          <span className="hub-checks-sum" data-ok={todo === 0}>{todo === 0 ? H.checksAllOk : H.checksTodo(todo)}</span>
+        </summary>
         <ul>
           {checks.map((c) => {
             const t = H.checks[c.key];
@@ -68,7 +73,7 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
             );
           })}
         </ul>
-      </section>
+      </details>
 
       <h2>{H.linksTitle}</h2>
       <div className="hub-grid">
@@ -108,50 +113,15 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
         )}
       </section>
 
-      <section id="arbitres">
-        <h2>{H.refsTitle}</h2>
-        <p className="muted">{H.refsNote}</p>
-        <p className="hub-acts">
-          <Link className="b b-line" href="/admin/arbitres/cartes">{H.refsCards}</Link>
-          <Link className="b b-line" href="/admin/arbitres">{H.refsManage}</Link>
-        </p>
-        {teams.length === 0 && <p className="flash" data-tone="warn">{H.refsNone}</p>}
-        {teams.map((team) => {
-          const refs = data.referees.filter((r) => r.teamId === team.id && r.active).sort((a, b) => a.sort - b.sort);
-          return (
-            <article key={team.id} className="card hub-team" style={{ '--team': team.color } as React.CSSProperties}>
-              <h3><span className="team-no">{fr.common.treadmill} {team.treadmill}</span> {team.name}</h3>
-              {refs.length === 0 && <p className="chip-warn">{H.noTeamRef}</p>}
-              {refs.map((r) => {
-                const code = openSecret(r.codeSeal);
-                const link = code ? url(`/arbitre/login?code=${code}`) : null;
-                const message = code && link ? refereeMessage({ name: r.name, treadmill: team.treadmill, team: team.name, code, link }) : '';
-                return (
-                  <div key={r.id} id={`arbitre-${r.id}`} className="hub-ref">
-                    {code ? <img src={`/qr?arbitre=${code}`} alt={`QR ${r.name}`} width={140} height={140} /> : <div className="hub-noqr" aria-hidden>?</div>}
-                    <div className="hub-ref-body">
-                      <strong>{r.name}</strong>
-                      {code ? (
-                        <p className="hub-code"><span className="muted">{H.code}</span> <span className="num">{code.slice(0, 3)} {code.slice(3)}</span></p>
-                      ) : (
-                        <p><span className="chip-warn">{H.unknown}</span> <span className="muted">{H.unknownNote}</span></p>
-                      )}
-                      <div className="hub-acts">
-                        {code && <a className="b b-main" href={whatsappShare(message)} target="_blank" rel="noreferrer">{H.whatsapp}</a>}
-                        {code && <CopyButton text={message} label={H.copyMessage} done={H.copied} />}
-                        <form action={regenerateCode}>
-                          <input type="hidden" name="id" value={r.id} />
-                          <input type="hidden" name="back" value="jourj" />
-                          <ConfirmSubmit label={H.newCode} question={H.newCodeConfirm} className={code ? 'b b-text' : 'b b-line'} />
-                        </form>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </article>
-          );
-        })}
+      <section id="arbitres" className="card hub-refs-sum">
+        <div>
+          <h2>{H.refsTitle}</h2>
+          <p className="muted">{refs.length === 0 ? H.refsNone : H.refsSummary(refs.length, ready)}</p>
+        </div>
+        <div className="hub-acts">
+          <Link className="b b-main" href="/admin/arbitres">{H.refsOpen}</Link>
+          {refs.length > 0 && <Link className="b b-line" href="/admin/arbitres/cartes">{H.refsCards}</Link>}
+        </div>
       </section>
 
       <section>
@@ -160,12 +130,9 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
           <Link className="b b-line" href="/dashboard">{H.during.dashboard}</Link>
           <Link className="b b-line" href="/arbitre">{H.during.referee}</Link>
           <Link className="b b-line" href="/admin/regie">{H.during.regie}</Link>
-          <Link className="b b-line" href="/dashboard/feuilles">{H.during.paper}</Link>
           <Link className="b b-line" href="/dashboard/journal">{H.during.journal}</Link>
-          <Link className="b b-line" href="/dashboard/resultats">{H.during.results}</Link>
           <Link className="b b-line" href="/dashboard/coureurs">{H.during.runners}</Link>
-          <Link className="b b-line" href="/dashboard/synthese">{H.during.summary}</Link>
-          <a className="b b-line" href="/dashboard/partage" download="8to8-classement.png">{H.during.ranking}</a>
+          <Link className="b b-line" href="/admin/imprimer">{H.during.print}</Link>
         </nav>
       </section>
 

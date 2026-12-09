@@ -5,16 +5,13 @@ import { getStore } from '@/core/store';
 import { epochToWall, formatClock, offsetLabel } from '@/core/time';
 import { saveBrand, saveSecrets, saveSettings } from '../../actions';
 import { Flash, type FlashParams } from '../../Flash';
-import { startRehearsal, wipeRace } from '../repetition/actions';
 import { ImageField } from '../../ImageField';
 
 const T = fr.admin.settings;
-const R = fr.rehearsal;
 
 export default async function Reglages({ searchParams }: { searchParams: FlashParams }) {
   const flash = await searchParams;
-  const { settings: s, actions } = await getStore().load();
-  const blocked = actions.length > 0 && !s.rehearsal;
+  const { settings: s } = await getStore().load();
   const share = (n: number) => formatHm(minRunMs(s, n));
   const start = epochToWall(s.startAt);
   const end = epochToWall(s.endAt);
@@ -74,29 +71,6 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
         <div className="form-foot f-wide"><button className="b b-main">{fr.common.save}</button></div>
       </form>
 
-      <h1 id="test">{R.title}</h1>
-      <p className="muted">{R.intro}</p>
-      {s.rehearsal && <p className="flash" data-tone="warn">{R.on}</p>}
-      <h2>{R.fill}</h2>
-      {blocked ? <p className="flash" data-tone="warn">{R.blocked}</p> : (
-        <form action={startRehearsal} className="card form">
-          <label className="f f-wide">
-            {R.where}
-            <select name="point" defaultValue="h3">
-              {(Object.keys(R.points) as (keyof typeof R.points)[]).map((k) => <option key={k} value={k}>{R.points[k]}</option>)}
-            </select>
-          </label>
-          <div className="form-foot f-wide"><button className="b b-main">{R.start}</button></div>
-        </form>
-      )}
-      <h2>{R.wipe}</h2>
-      {actions.length === 0 && !s.rehearsal ? <p className="muted">{R.empty}</p> : (
-        <form action={wipeRace} className="card form">
-          <p className="muted f-wide">{R.wipeIntro(actions.length)}</p>
-          <label className="f f-wide">{R.wipeType(s.name)}<input name="confirm" autoComplete="off" required /></label>
-          <div className="form-foot f-wide"><button className="b b-danger">{R.wipe}</button></div>
-        </form>
-      )}
     </>
   );
 }

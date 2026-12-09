@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { Flash, type FlashParams } from '../../Flash';
 import { computeRace } from '@/core/race';
@@ -21,6 +22,7 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
       <h1>{fr.admin.nav.director}</h1>
       <Flash {...flash} />
       <p className="muted">{R.intro}</p>
+      <p className="card regie-remote"><span className="muted">{R.remoteNote}</span> <Link className="b b-line" href="/admin/telecommande">{R.remoteLink}</Link></p>
 
       {s.forced && (
         <form action={backToLive} className="flash" data-tone="warn">
@@ -55,6 +57,7 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
           ))}
         </ul>
       )}
+      <p><Link className="b b-text" href="/admin/medias">{R.mediaManage}</Link></p>
 
       <h2>{R.banner}</h2>
       {bannerOn && (
