@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { publishedActions } from '@/core/publish';
 import { computeRace } from '@/core/race';
 import { autoPublish, currentRound, roundAt, roundRows } from '@/core/rounds';
-import { balanceFlags, balanceRows, minRunMs, publishMoments } from '@/core/stats';
+import { alertDelays, balanceFlags, balanceRows, minRunMs, publishMoments } from '@/core/stats';
 import type { Action, RaceData } from '@/core/types';
 import { HOUR, maker, MIN, reading, runner, settings, T0, team } from './helpers';
 
@@ -162,5 +162,25 @@ describe('correction en attente sur un relevé déjà publié', () => {
     const { full, pub } = races(d, now);
     expect(roundRows(d, full, pub, 2, now)[0].anomalies.length).toBeGreaterThan(0);
     expect(autoPublish(d, full, now)).toBeNull();
+  });
+});
+
+describe('délais des alertes sur une course courte', () => {
+  it('ne change rien sur 12 heures', () => {
+    expect(alertDelays(settings)).toEqual({ warnBeforeMs: 2 * HOUR, notRunAfterMs: 4 * HOUR });
+  });
+
+  it('se ramène à la durée d’un test d’une heure', () => {
+    const short = { ...settings, endAt: settings.startAt + HOUR };
+    expect(alertDelays(short)).toEqual({ warnBeforeMs: 10 * MIN, notRunAfterMs: 20 * MIN });
+  });
+
+  it('ne sonne pas le rappel dès le départ d’un test court', () => {
+    const short = { ...settings, endAt: settings.startAt + HOUR };
+    const rs = [0, 1].map((i) => runner(`a${i}`, 'A', i));
+    const mk = maker();
+    const a = [mk({ kind: 'start' }, T0), mk(reading('A', 'a0', 0), T0)];
+    const flags = balanceFlags(short, computeRace(short, [teams[0]], a, T0 + 5 * MIN), rs, T0 + 5 * MIN);
+    expect(flags).toEqual([]);
   });
 });

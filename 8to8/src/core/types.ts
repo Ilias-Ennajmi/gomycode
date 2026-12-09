@@ -1,3 +1,5 @@
+import type { TestRecord } from './testrace';
+
 export type Id = string;
 
 export type Team = {
@@ -87,6 +89,8 @@ export type Settings = {
   vault?: { admin?: string | null };
   /** Pendant une répétition : les vrais horaires de la course, à remettre quand on la vide. */
   realTimes?: { startAt: number; endAt: number } | null;
+  /** Test en cours lancé depuis la page Test : ce qu'il a créé et caché, pour tout remettre en place à l'arrêt. */
+  test?: TestRecord | null;
   /** Génération de la course : change quand on la vide, pour refuser les saisies d'une tablette restée sur l'ancienne. */
   epoch?: number;
   screen: ScreenState;

@@ -1,6 +1,6 @@
 import { paceMsPerKm } from './km';
 import type { Race } from './race';
-import { balanceRows, ranking, runnerStats, type BalanceFlag } from './stats';
+import { alertDelays, balanceRows, ranking, runnerStats, type BalanceFlag } from './stats';
 import type { Id, Runner, Settings, Team } from './types';
 
 /**
@@ -108,7 +108,7 @@ export function performanceBoard(settings: Settings, race: Race, teams: Team[], 
   return {
     teams: out,
     remainingMs,
-    warnAt: settings.balance.warnBeforeMin > 0 && settings.balance.minRunMin > 0 ? race.endAt - settings.balance.warnBeforeMin * 60_000 : null,
+    warnAt: alertDelays(settings).warnBeforeMs > 0 && settings.balance.minRunMin > 0 ? race.endAt - alertDelays(settings).warnBeforeMs : null,
     runners: all.length,
     reached: all.filter((r) => r.missingMs === 0).length,
     notRun: all.filter((r) => r.stints === 0).length,

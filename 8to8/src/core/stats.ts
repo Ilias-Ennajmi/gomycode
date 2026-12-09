@@ -189,6 +189,19 @@ export function balanceRows(settings: Settings, race: Race, runners: Runner[], n
 }
 
 /**
+ * Délais des alertes, ramenés à la durée de la course pour qu'un test d'une heure se comporte comme la vraie course
+ * en accéléré : rappel au plus dans le dernier sixième, « n'a pas couru » au plus après le premier tiers.
+ * Sur 12 heures (2 h et 4 h), rien ne change.
+ */
+export function alertDelays(settings: Settings): { warnBeforeMs: number; notRunAfterMs: number } {
+  const duration = Math.max(0, settings.endAt - settings.startAt);
+  return {
+    warnBeforeMs: Math.min(settings.balance.warnBeforeMin * 60_000, Math.floor(duration / 6)),
+    notRunAfterMs: Math.min(settings.balance.notRunAfterMin * 60_000, Math.floor(duration / 3)),
+  };
+}
+
+/**
  * Alertes d'équilibre. « N'a pas couru » : rien avant le délai `notRunAfterMin`, en début de course tout est
  * déséquilibré. « Sous le minimum » : le coureur ne peut plus atteindre son minimum, même en courant tout le temps restant.
  */
@@ -197,10 +210,11 @@ export function balanceFlags(settings: Settings, race: Race, runners: Runner[], 
   const elapsed = Math.min(now, race.endAt) - race.startedAt;
   const out: BalanceFlag[] = [];
   const stats = new Map(runnerStats(race, runners).map((s) => [s.runnerId, s]));
-  const warnAt = settings.balance.warnBeforeMin > 0 ? race.endAt - settings.balance.warnBeforeMin * 60_000 : Infinity;
+  const delays = alertDelays(settings);
+  const warnAt = delays.warnBeforeMs > 0 ? race.endAt - delays.warnBeforeMs : Infinity;
   for (const row of balanceRows(settings, race, runners, now)) {
     for (const r of row.runners) {
-      if (elapsed >= settings.balance.notRunAfterMin * 60_000 && (stats.get(r.runnerId)?.stints ?? 0) === 0) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'notRun', missingMs: r.missingMs });
+      if (elapsed >= delays.notRunAfterMs && (stats.get(r.runnerId)?.stints ?? 0) === 0) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'notRun', missingMs: r.missingMs });
       if (r.missingMs > row.remainingMs) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'underMin', missingMs: r.missingMs });
       else if (r.missingMs > 0 && now >= warnAt) out.push({ teamId: row.teamId, runnerId: r.runnerId, kind: 'endShort', missingMs: r.missingMs });
     }

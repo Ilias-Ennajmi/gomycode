@@ -26,7 +26,7 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
             <NavLink href="/admin/regie" newTab={N.newTab}>{N.director}</NavLink>
             <NavLink href="/ecran" newTab={N.newTab}>{N.screen}</NavLink>
           </nav>
-          {settings.rehearsal && <span className="chip-rehearsal">{fr.common.rehearsal}</span>}
+          {settings.rehearsal && <Link href="/admin/test" className="chip-rehearsal">{fr.common.rehearsal}</Link>}
           <div className="adm-tools">
             <NavLink href="/admin/test">{N.test}</NavLink>
           </div>

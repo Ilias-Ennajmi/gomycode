@@ -1,13 +1,14 @@
 'use server';
 
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
-import { hashCode, requireRole, sealSecret } from '@/core/session';
+import { requireRole } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Referee } from '@/core/types';
+import { freshCode } from '../../codes';
 
 const A = fr.admin.referees;
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -23,17 +24,6 @@ function showRow(id: string, message: string): never {
 }
 const ok = (): never => back(`ok=${encodeURIComponent(fr.admin.saved)}`);
 const err = (m: string): never => back(`err=${encodeURIComponent(m)}`);
-
-/** Un code à six chiffres qu'aucun autre arbitre n'a. Il n'est montré qu'une fois ; seule son empreinte est gardée. */
-function freshCode(others: Referee[]): { code: string; codeHash: string; codeSeal: string } {
-  const used = new Set(others.map((r) => r.codeHash));
-  for (;;) {
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const codeHash = hashCode(code);
-    // La copie chiffrée permet à la page Jour J de remontrer le code ; l'empreinte reste seule juge à la connexion.
-    if (!used.has(codeHash)) return { code, codeHash, codeSeal: sealSecret(code) };
-  }
-}
 
 export async function createReferee(form: FormData) {
   await requireRole('admin');

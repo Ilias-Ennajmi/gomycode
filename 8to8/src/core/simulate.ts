@@ -33,10 +33,12 @@ export function simulate(data: RaceData, until: number, seed: number): NewAction
 
   // Pause générale un peu avant la mi-course.
   const pauseFrom = startAt + (endAt - startAt) * 0.43;
-  const pauseTo = pauseFrom + 6 * MIN;
+  const pauseTo = pauseFrom + Math.max(MIN, 6 * MIN * Math.min(1, (endAt - startAt) / (12 * 60 * MIN)));
   const active = (from: number, to: number) => Math.max(0, to - from - Math.max(0, Math.min(to, pauseTo) - Math.max(from, pauseFrom)));
 
   const teams = data.teams.filter((t) => !t.archived).sort((a, b) => a.sort - b.sort);
+  // Relais de 8 à 25 minutes sur 12 heures ; plus courts, à la même proportion, pour un test d'un quart d'heure.
+  const scale = Math.min(1, Math.max(0.08, (endAt - startAt) / (12 * 60 * MIN)));
   let voidTarget: { id: Id; at: number } | null = null;
 
   teams.forEach((team, ti) => {
@@ -52,7 +54,7 @@ export function simulate(data: RaceData, until: number, seed: number): NewAction
     let last = startAt;
     let forcedUpdate = ti === 0;
     for (;;) {
-      const stint = (8 + rnd() * 17) * MIN;
+      const stint = (8 + rnd() * 17) * MIN * scale;
       let at = last + stint;
       if (at > pauseFrom && at < pauseTo) at = pauseTo + rnd() * 2 * MIN;
       const speed = teamSpeed + (rnd() - 0.5) * 1.6;
