@@ -385,3 +385,9 @@
 .ref-sync[data-phase='late'] { background: #5a0f0a; color: #ffd6d2; }
 .ref-sync .btn { flex: 0 0 auto; }
 .ref-sync .btn-accent { background: #000064; color: var(--volt); }
+
+/* Appel : clavier en préparation (verrouillé) puis ouvert au bip. */
+.keypad-wrap[data-phase='ready'] .keypad-display { opacity: 0.45; }
+.keypad-wrap[data-phase='now'] .keypad-display { outline: 3px solid var(--accent, #ffe600); animation: ref-pulse 1s ease-in-out infinite; }
+@keyframes ref-pulse { 50% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .keypad-wrap[data-phase='now'] .keypad-display { animation: none; } }

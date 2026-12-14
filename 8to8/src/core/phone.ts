@@ -1,3 +1,4 @@
+import { covers } from './referees';
 import type { Actor } from './session';
 import type { RaceData } from './types';
 
@@ -27,7 +28,7 @@ export function runnerPhoneFor(data: RaceData, actor: Actor | null, runnerId: st
   if (actor === null) return { status: 401 };
   const r = data.runners.find((x) => x.id === runnerId && !x.archived);
   if (!r) return { status: 404 };
-  if (actor.role === 'referee' && r.teamId !== actor.referee.teamId) return { status: 403 };
+  if (actor.role === 'referee' && !covers(actor.referee, r.teamId)) return { status: 403 };
   if (!r.phone) return { status: 404 };
   return { status: 200, phone: r.phone };
 }

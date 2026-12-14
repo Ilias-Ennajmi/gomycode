@@ -1,3 +1,4 @@
+import { covers } from './referees';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { publishCuts } from './publish';
 import { computeRace, type Race } from './race';
@@ -120,7 +121,7 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
 
       return {
         id: t.id, name: t.name, treadmill: t.treadmill, color: t.color,
-        referees: data.referees.filter((r) => r.teamId === t.id && r.active).sort((a, b) => a.sort - b.sort).map((r) => r.name).join(', '),
+        referees: data.referees.filter((r) => covers(r, t.id) && r.active).sort((a, b) => Number(r0(a, t.id)) - Number(r0(b, t.id)) || a.sort - b.sort).map((r) => (r.teamId === t.id ? r.name : `${r.name} (secours)`)).join(', '),
         rank: rank?.rank ?? 0, totalKm: km(tr?.totalDam ?? 0), gapKm: km(rank?.gapDam ?? 0),
         currentRunner: nameOf(tr?.currentRunnerId), since: tr?.currentSince != null ? formatClock(tr.currentSince) : '',
         sinceLastRoundKm: km(sinceDam), rounds, stints,
@@ -138,3 +139,6 @@ export function backupKeyOk(given: string | null, expected: string | undefined):
   const h = (x: string) => createHash('sha256').update(x).digest();
   return timingSafeEqual(h(given), h(expected)) ? 'ok' : 'bad';
 }
+
+/** Le titulaire d'un tapis avant ses secours. */
+const r0 = (r: { teamId: string }, teamId: string) => r.teamId !== teamId;

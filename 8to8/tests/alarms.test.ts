@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alarmItems, QUIET_GRACE_MS } from '@/core/alarms';
+import { alarmItems, MISSED_CALL_MS, QUIET_GRACE_MS } from '@/core/alarms';
+import { CALL_WINDOW_MS } from '@/core/rounds';
 import { computeRace } from '@/core/race';
 import type { RoundRow } from '@/core/rounds';
 import { MIN, T0, maker, reading, runner, settings, team } from './helpers';
@@ -18,13 +19,22 @@ describe('alarmItems', () => {
     expect(alarmItems(settings, computeRace(settings, teams, [], T0), teams, runners, [], [], T0)).toEqual([]);
   });
 
-  it('signale un tapis sans relevé depuis plus d’un tour et la marge, pas avant', () => {
-    expect(alarmItems(settings, race(T0 + quietAfter), teams, runners, [], [], T0 + quietAfter)).toEqual([]);
-    const now = T0 + quietAfter + MIN;
-    const r = race(now, (a) => [a(reading('B', 'b1', 400), T0 + 20 * MIN)]);
+  it('signale un tapis qui n’a pas répondu à un appel, une minute après la fenêtre, pas avant', () => {
+    const call = T0 + settings.roundMin * MIN;
+    const early = call + CALL_WINDOW_MS + MISSED_CALL_MS;
+    expect(alarmItems(settings, race(early), teams, runners, [], [], early)).toEqual([]);
+    const now = early + MIN;
+    const r = race(now, (a) => [a(reading('B', 'b1', 400), call)]);
     const items = alarmItems(settings, r, teams, runners, [], [], now);
     expect(items.map((i) => [i.kind, i.teamId])).toEqual([['quiet', 'A']]);
-    expect(items[0].text).toContain('21 min');
+    expect(items[0].text).toContain(`l'appel de`);
+    expect(items[0].key).toBe(`quiet:A:${call}`);
+  });
+
+  it('rien quand chaque tapis a répondu au dernier appel', () => {
+    const now = T0 + quietAfter + MIN;
+    const r = race(now, (a) => [a(reading('A', 'a1', 300), T0 + settings.roundMin * MIN), a(reading('B', 'b1', 400), T0 + settings.roundMin * MIN)]);
+    expect(alarmItems(settings, r, teams, runners, [], [], now)).toEqual([]);
   });
 
   it("ne signale pas un tapis en pause", () => {
@@ -44,6 +54,6 @@ describe('alarmItems', () => {
   it('rappelle, avant la fin, le temps qui manque à un coureur', () => {
     const now = T0 + 10 * MIN;
     const items = alarmItems(settings, race(now), teams, runners, [], [{ teamId: 'B', runnerId: 'b1', kind: 'endShort', missingMs: 25 * MIN }], now);
-    expect(items).toEqual([{ key: 'endShort:b1', kind: 'endShort', teamId: 'B', text: 'Équipe B : b1 Test doit encore courir 25 min pour atteindre son minimum' }]);
+    expect(items).toEqual([{ key: 'endShort:b1', kind: 'endShort', teamId: 'B', who: 'b1 Test', text: 'Équipe B : b1 Test doit encore courir 25 min pour atteindre son minimum' }]);
   });
 });

@@ -20,16 +20,24 @@ describe('appels synchronisés', () => {
   });
 
   it('un appel à la main tout près d’un tour ne fait qu’un appel', () => {
-    const s = { ...S, call: { at: T0 + 15 * MIN + 10_000, text: 'x' } };
+    const s = { ...S, call: { at: T0 + 15 * MIN + 5_000, text: 'x' } };
     expect(callsBetween(s, T0, T0 + 16 * MIN)).toHaveLength(1);
   });
 
-  it('compte à rebours dans la minute avant, puis trente secondes pour saisir, puis en retard', () => {
+  it('quinze secondes de préparation, puis dix secondes pour valider, puis en retard', () => {
     const at = T0 + 15 * MIN;
+    expect(CALL_LEAD_MS).toBe(15_000);
+    expect(CALL_WINDOW_MS).toBe(10_000);
     expect(callPhase(S, T0, T0, at - CALL_LEAD_MS - 1000)).toBeNull();
-    expect(callPhase(S, T0, T0, at - 42_000)).toMatchObject({ phase: 'soon', leftMs: 42_000 });
-    expect(callPhase(S, T0, T0, at + 10_000)).toMatchObject({ phase: 'now', leftMs: CALL_WINDOW_MS - 10_000 });
-    expect(callPhase(S, T0, T0, at + 40_000)).toMatchObject({ phase: 'late' });
+    expect(callPhase(S, T0, T0, at - 12_000)).toMatchObject({ phase: 'soon', leftMs: 12_000 });
+    expect(callPhase(S, T0, T0, at + 4_000)).toMatchObject({ phase: 'now', leftMs: 6_000 });
+    expect(callPhase(S, T0, T0, at + 11_000)).toMatchObject({ phase: 'late' });
+  });
+
+  it('un arbitre de deux tapis a dix secondes par tapis', () => {
+    const at = T0 + 15 * MIN;
+    expect(callPhase(S, T0, T0, at + 15_000, 2 * CALL_WINDOW_MS)).toMatchObject({ phase: 'now', leftMs: 5_000 });
+    expect(callPhase(S, T0, T0, at + 21_000, 2 * CALL_WINDOW_MS)).toMatchObject({ phase: 'late' });
   });
 
   it('plus rien à faire une fois le chiffre donné', () => {
@@ -42,9 +50,9 @@ describe('appels synchronisés', () => {
     expect(callPhase(S, null, null, T0 + 15 * MIN)).toBeNull();
   });
 
-  it('un chiffre saisi dans les trente secondes est daté du bip, après il est daté de sa saisie', () => {
+  it('un chiffre saisi dans les dix secondes est daté du bip, après il est daté de sa saisie', () => {
     const at = T0 + 15 * MIN;
-    expect(stampFor(callPhase(S, T0, T0, at + 12_000), at + 12_000)).toBe(at);
+    expect(stampFor(callPhase(S, T0, T0, at + 8_000), at + 8_000)).toBe(at);
     expect(stampFor(callPhase(S, T0, T0, at + 50_000), at + 50_000)).toBe(at + 50_000);
   });
 });

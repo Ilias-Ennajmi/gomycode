@@ -1,5 +1,5 @@
 import { fr } from '@/core/fr';
-import { CALL_LEAD_MS, callsBetween } from '@/core/rounds';
+import { MANUAL_CALL_DELAY_MS, callsBetween } from '@/core/rounds';
 import { formatClock } from '@/core/time';
 import type { Settings } from '@/core/types';
 import { callNow, setCallEvery } from './actions';
@@ -35,7 +35,7 @@ export function CallPanel({ settings, started, now, back }: { settings: Settings
         <form action={callNow} className="call-now">
           <input type="hidden" name="back" value={back} />
           <label className="f">{C.text}<input name="text" maxLength={140} placeholder={C.textHint} /></label>
-          <button className="b b-main" disabled={!started || now + CALL_LEAD_MS >= settings.endAt}>📣 {C.now}</button>
+          <button className="b b-main" disabled={!started || now + MANUAL_CALL_DELAY_MS >= settings.endAt}>📣 {C.now}</button>
           <small className="muted">{C.nowNote}</small>
         </form>
       </div>

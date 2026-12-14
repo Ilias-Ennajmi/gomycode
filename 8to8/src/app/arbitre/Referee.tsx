@@ -29,10 +29,13 @@ const NEXT_KEY = 'e8_next';
 const RING_EVERY_MS = 45_000;
 
 /** Ce que renvoie /api/referee : la course, limitée au tapis de l'arbitre, et qui il est (`null` pour l'organisateur). */
-type RefData = RaceData & { me: { id: Id; name: string; teamId: Id } | null };
+type RefData = RaceData & { me: { id: Id; name: string; teamId: Id; teamIds?: Id[] } | null };
 
-/** Marge, après les trente secondes, pour finir la saisie commencée (confirmation d'un chiffre douteux). */
-const STAMP_GRACE_MS = 15_000;
+/** Un appel en cours pour un des tapis de l'arbitre. */
+type TeamCall = CallPhase & { teamId: Id };
+
+/** Marge, après la fenêtre, pour finir une saisie commencée (confirmation d'un chiffre douteux). */
+const STAMP_GRACE_MS = 5_000;
 
 /** Bip court du compte à rebours. */
 function tick(freq = 660): void {
@@ -279,7 +282,7 @@ function useRefereeData() {
 
 export function Referee({ logout }: { logout: () => Promise<void> }) {
   const { data, pending, sent, link, badId, wiped, clearWiped, act, dropRefused, addProof, proofsLeft } = useRefereeData();
-  const now = useNow(1000);
+  const now = useNow(250);
   const [selected, setSelected] = useState<Id | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [undo, setUndo] = useState<{ id: Id; until: number; text?: string } | null>(null);
@@ -346,44 +349,58 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     return out;
   }, [data, race, now]);
 
-  // Appel synchronisé, pour le tapis de l'arbitre : compte à rebours, bip, clavier ouvert, trente secondes.
-  const cp: CallPhase | null = useMemo(() => {
+  // Appel synchronisé, pour les tapis de l'arbitre : clavier ouvert quinze secondes avant le bip, puis dix secondes par tapis.
+  const myTeams = useMemo(() => (data?.me ? (data.me.teamIds?.length ? data.me.teamIds : [data.me.teamId]) : []), [data]);
+  const windowMs = CALL_WINDOW_MS * Math.max(1, myTeams.length);
+  const cp: TeamCall | null = useMemo(() => {
     if (!data?.me || !race || race.locked) return null;
-    const R = race.teams[data.me.teamId];
-    if (!R || R.lastDam === null || R.paused) return null;
-    return callPhase(data.settings, race.startedAt, R.lastReadingAt, now);
-  }, [data, race, now]);
+    // Le tapis le plus pressé d'abord : un arbitre de secours enchaîne ses tapis, chacun daté du même bip.
+    for (const teamId of myTeams) {
+      const R = race.teams[teamId];
+      if (!R || R.lastDam === null || R.paused) continue;
+      const p = callPhase(data.settings, race.startedAt, R.lastReadingAt, now, windowMs);
+      if (p) return { ...p, teamId };
+    }
+    return null;
+  }, [data, race, now, myTeams, windowMs]);
 
-  const openCall = useCallback((p: CallPhase) => {
-    if (!data?.me || !race) return;
-    const teamId = data.me.teamId;
-    const R = race.teams[teamId];
-    const runnerId = p.phase === 'now' ? runnerAt(R, p.call.at) : R.currentRunnerId;
+  const openCall = useCallback((p: TeamCall) => {
+    if (!race) return;
+    const R = race.teams[p.teamId];
+    const runnerId = p.phase === 'late' ? R.currentRunnerId : runnerAt(R, p.call.at);
     if (!runnerId) return;
-    setSheet({ step: 'keypad', teamId, runnerId, purpose: 'call', stamp: p.phase === 'now' ? p.call.at : undefined });
-  }, [data, race]);
+    setSelected(p.teamId);
+    setSheet({ step: 'keypad', teamId: p.teamId, runnerId, purpose: 'call', stamp: p.phase === 'late' ? undefined : p.call.at });
+  }, [race]);
 
-  const openCallRef = useRef<((p: CallPhase) => void) | null>(null);
-  openCallRef.current = (p: CallPhase) => {
+  const openCallRef = useRef<((p: TeamCall) => void) | null>(null);
+  openCallRef.current = (p: TeamCall) => {
     if (sheet && (sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before')) return;
     openCall(p);
   };
   const ticked = useRef('');
-  const opened = useRef<number | null>(null);
+  const opened = useRef('');
+  const beeped = useRef('');
   useEffect(() => {
     if (!cp) return;
+    const key = `${cp.teamId}:${cp.call.at}`;
+    if (cp.phase !== 'late' && opened.current !== key) {
+      // L'appel arrive : le clavier s'ouvre tout de suite (sauf sur une saisie déjà commencée), avec une sonnerie.
+      opened.current = key;
+      if (cp.phase === 'soon') ring();
+      openCallRef.current?.(cp);
+    }
     if (cp.phase === 'soon') {
       const sec = Math.ceil(cp.leftMs / 1000);
-      const key = `${cp.call.at}:${sec}`;
-      if ((sec === 60 || sec === 10 || sec <= 3) && ticked.current !== key) {
-        ticked.current = key;
+      const t = `${key}:${sec}`;
+      if ((sec === 10 || sec <= 3) && ticked.current !== t) {
+        ticked.current = t;
         tick(sec <= 3 ? 880 : 660);
       }
-    } else if (cp.phase === 'now' && opened.current !== cp.call.at) {
-      // Le bip : le clavier s'ouvre tout seul, sauf sur une saisie déjà commencée.
-      opened.current = cp.call.at;
+    } else if (cp.phase === 'now' && beeped.current !== `${cp.call.at}`) {
+      // Le bip : une fois par appel, même pour un arbitre de plusieurs tapis.
+      beeped.current = `${cp.call.at}`;
       ring();
-      openCallRef.current?.(cp);
     }
   }, [cp]);
 
@@ -454,7 +471,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   };
 
   /** L'heure du bip si le chiffre arrive à temps (avec une marge pour la confirmation), sinon maintenant. */
-  const stampAt = (stamp?: number) => (stamp !== undefined && clock.now() <= stamp + CALL_WINDOW_MS + STAMP_GRACE_MS ? stamp : clock.now());
+  const stampAt = (stamp?: number) => (stamp !== undefined && clock.now() <= stamp + windowMs + STAMP_GRACE_MS ? stamp : clock.now());
 
   const submitDam = (s: Extract<Sheet, { step: 'keypad' }>, dam: number) => {
     const prev = race.teams[s.teamId];
@@ -543,7 +560,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       )}
       {me && race.status === 'before' && !locked && noBaseline.length === 0 && <p className="ref-banner" data-tone="info">{T.waitStart}</p>}
       {me && locked && <p className="ref-banner" data-tone="info">{T.lockedMine}</p>}
-      {me && cp && !(cp.phase === 'now' && sheet?.step === 'keypad' && sheet.purpose === 'call') && (
+      {me && cp && !(sheet?.step === 'keypad' && sheet.purpose === 'call' && sheet.teamId === cp.teamId) && (
         <div className="ref-sync" data-phase={cp.phase} role="alert">
           <div>
             <span>{cp.phase === 'soon' ? T.sync.soonTitle(formatClock(cp.call.at)) : cp.phase === 'now' ? T.sync.nowTitle : T.sync.lateTitle}</span>
@@ -552,7 +569,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             <em>{cp.phase === 'late' ? T.sync.lateText : T.sync.soonText}</em>
             {cp.call.text && <b className="ref-sync-msg">{cp.call.text}</b>}
           </div>
-          {cp.phase !== 'soon' && <button className="btn btn-accent btn-big" onClick={() => openCall(cp)}>{T.sync.open}</button>}
+          <button className="btn btn-accent btn-big" onClick={() => openCall(cp)}>{cp.phase === 'soon' ? T.sync.openSoon : T.sync.open}</button>
         </div>
       )}
       {me && calls.map((c) => (
@@ -586,8 +603,9 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       {teams.length === 0 ? (
         <p className="ref-empty">{T.noTeams}</p>
       ) : (
-        <div className="ref-body" data-single={!isAdmin}>
-          {isAdmin && <nav className="ref-tabs" aria-label={fr.common.team}>
+        <div className="ref-body" data-single={teams.length === 1}>
+          {/* Un onglet par tapis : l'organisateur voit tout, un arbitre de secours ses tapis. */}
+          {teams.length > 1 && <nav className="ref-tabs" aria-label={fr.common.team}>
             {teams.map((t) => {
               const R = race.teams[t.id];
               const cur = runner(R.currentRunnerId);
@@ -674,18 +692,34 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
 
             {sheet.step === 'keypad' && (
               <>
-                <SheetHead
-                  title={sheet.purpose === 'call' ? T.sync.typeNow : sheet.purpose === 'final' ? T.typeFinal : sheet.purpose === 'reset' ? T.typeAfterReset : T.typeDisplay}
-                  sub={sheet.stamp !== undefined
-                    ? (now <= sheet.stamp + CALL_WINDOW_MS ? T.sync.typeLeft(formatDuration(sheet.stamp + CALL_WINDOW_MS - now), formatClock(sheet.stamp)) : T.sync.typeLate)
-                    : `${teams.find((t) => t.id === sheet.teamId)?.name} · ${name(runner(sheet.runnerId))}`}
-                  onClose={() => setSheet(null)}
-                />
-                {sheet.purpose === 'call' && cp?.call.text && <p className="ref-sync-msg sheet-text">{cp.call.text}</p>}
-                <Keypad
-                  hint={race.teams[sheet.teamId].lastDam === null ? null : `${T.lastReading} : ${formatKm(race.teams[sheet.teamId].lastDam as number)} ${fr.common.km}`}
-                  onSubmit={(dam) => submitDam(sheet, dam)}
-                />
+                {(() => {
+                  // Appel : avant le bip, clavier verrouillé ; au bip, la fenêtre ; après, chiffre daté de l'instant.
+                  const st = sheet.stamp;
+                  const ready = st !== undefined && now < st;
+                  const late = st !== undefined && now > st + windowMs;
+                  const team = teams.find((t) => t.id === sheet.teamId);
+                  const many = myTeams.length > 1 && team ? `${T.sync.team(team.treadmill, team.name)} · ` : '';
+                  return (
+                    <>
+                      <SheetHead
+                        title={ready ? T.sync.typeReady(formatDuration(st - now)) : sheet.purpose === 'call' ? T.sync.typeNow : sheet.purpose === 'final' ? T.typeFinal : sheet.purpose === 'reset' ? T.typeAfterReset : T.typeDisplay}
+                        sub={st !== undefined
+                          ? many + (ready ? T.sync.typeReadyNote : !late ? T.sync.typeLeft(formatDuration(st + windowMs - now), formatClock(st)) : T.sync.typeLate)
+                          : `${team?.name} · ${name(runner(sheet.runnerId))}`}
+                        onClose={() => setSheet(null)}
+                      />
+                      {sheet.purpose === 'call' && cp?.call.text && <p className="ref-sync-msg sheet-text">{cp.call.text}</p>}
+                      <div className="keypad-wrap" data-phase={ready ? 'ready' : st !== undefined && !late ? 'now' : undefined}>
+                        <Keypad
+                          hint={race.teams[sheet.teamId].lastDam === null ? null : `${T.lastReading} : ${formatKm(race.teams[sheet.teamId].lastDam as number)} ${fr.common.km}`}
+                          onSubmit={(dam) => submitDam(sheet, dam)}
+                          locked={ready}
+                          submitLabel={ready ? T.sync.waitBeep : late && sheet.purpose === 'call' ? T.sync.lateConfirm : undefined}
+                        />
+                      </div>
+                    </>
+                  );
+                })()}
               </>
             )}
 

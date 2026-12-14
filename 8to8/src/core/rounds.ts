@@ -22,10 +22,12 @@ export function currentRound(s: Settings, now: number): number | null {
   return Math.floor((Math.min(now, s.endAt) - s.startAt) / roundMs(s));
 }
 
-/** Le téléphone de l'arbitre compte à rebours pendant cette minute avant l'appel. */
-export const CALL_LEAD_MS = 60_000;
-/** Après le bip, l'arbitre a trente secondes pour saisir : son chiffre est daté de l'heure de l'appel. */
-export const CALL_WINDOW_MS = 30_000;
+/** Avant le bip, le clavier est déjà ouvert : quinze secondes pour se préparer, sans pouvoir valider. */
+export const CALL_LEAD_MS = 15_000;
+/** Après le bip, dix secondes par tapis pour valider : le chiffre est daté de l'heure de l'appel. */
+export const CALL_WINDOW_MS = 10_000;
+/** Un appel lancé à la main part un peu après ce délai : les téléphones, qui relisent toutes les deux secondes, ont le temps de le voir. */
+export const MANUAL_CALL_DELAY_MS = CALL_LEAD_MS + 5_000;
 
 export type Call = { at: number; text: string; manual: boolean };
 
@@ -52,25 +54,25 @@ export function callsBetween(s: Settings, from: number, to: number): Call[] {
 }
 
 export type CallPhase = {
-  /** `soon` : compte à rebours. `now` : bip passé, dans les trente secondes. `late` : plus tard, toujours pas de chiffre. */
+  /** `soon` : préparation, clavier ouvert. `now` : bip passé, dans la fenêtre de saisie. `late` : plus tard, toujours pas de chiffre. */
   phase: 'soon' | 'now' | 'late';
   call: Call;
-  /** Avant le bip (`soon`) ou avant la fin des trente secondes (`now`). */
+  /** Avant le bip (`soon`) ou avant la fin de la fenêtre (`now`). */
   leftMs: number;
 };
 
 /** Où en est un tapis face aux appels. `null` : rien à faire (pas de départ, ou chiffre déjà donné pour le dernier appel). */
-export function callPhase(s: Settings, startedAt: number | null, lastReadingAt: number | null, now: number): CallPhase | null {
+export function callPhase(s: Settings, startedAt: number | null, lastReadingAt: number | null, now: number, windowMs = CALL_WINDOW_MS): CallPhase | null {
   if (startedAt === null) return null;
   const soon = callsBetween(s, now + 1, now + CALL_LEAD_MS)[0];
   if (soon) return { phase: 'soon', call: soon, leftMs: soon.at - now };
   const due = callsBetween(s, startedAt + 1, now).at(-1);
   // Un chiffre daté du bip (ou plus tard) répond à l'appel. Un chiffre en retard sur l'appel d'avant ne compte pas pour celui-ci.
   if (!due || (lastReadingAt ?? -Infinity) >= due.at) return null;
-  return now < due.at + CALL_WINDOW_MS ? { phase: 'now', call: due, leftMs: due.at + CALL_WINDOW_MS - now } : { phase: 'late', call: due, leftMs: 0 };
+  return now < due.at + windowMs ? { phase: 'now', call: due, leftMs: due.at + windowMs - now } : { phase: 'late', call: due, leftMs: 0 };
 }
 
-/** L'heure à laquelle dater un chiffre saisi pour cet appel : celle du bip, si on est dans les trente secondes. */
+/** L'heure à laquelle dater un chiffre saisi pour cet appel : celle du bip, si on est dans la fenêtre. */
 export function stampFor(p: CallPhase | null, now: number): number {
   return p && p.phase === 'now' ? p.call.at : now;
 }

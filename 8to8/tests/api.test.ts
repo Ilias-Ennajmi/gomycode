@@ -239,7 +239,7 @@ describe('ce que reçoit la page d’arbitrage', () => {
     expect(v.actions.map((a) => a.id)).toEqual(['action-strt', 'action-0001']);
     expect(v.nudges).toEqual([]);
     expect(v.referees.map((r) => r.id)).toEqual(['ref-A']);
-    expect(v.me).toEqual({ id: 'ref-A', name: 'Sara', teamId: 'A' });
+    expect(v.me).toEqual({ id: 'ref-A', name: 'Sara', teamId: 'A', teamIds: ['A'] });
     expect(JSON.stringify(v)).not.toMatch(/secret-b|"codeHash":"h"/);
     const all = refereeView(data, ADMIN);
     expect(all.teams).toHaveLength(2);
@@ -356,5 +356,25 @@ describe('retours de relecture', () => {
     const r = await postActions(store, off(NOW - 60_000), { actions: [read('action-0002', { at: NOW - 120_000 })] }, NOW);
     expect(r.status).toBe(200);
     expect((await store.load()).actions[0]).toMatchObject({ flag: 'reassigned' });
+  });
+});
+
+describe('arbitre de secours sur plusieurs tapis', () => {
+  const BACKUP: Actor = { role: 'referee', referee: referee({ id: 'ref-S', name: 'Secours', extraTeamIds: ['B'] }) };
+  it('saisit sur son tapis et sur celui où il est en secours', async () => {
+    await postActions(store, ADMIN, { actions: [{ id: 'action-strt', at: T0, device: 'd', kind: 'start' }] }, NOW);
+    expect((await postActions(store, BACKUP, { actions: [read('action-0001')] }, NOW)).status).toBe(200);
+    expect((await postActions(store, BACKUP, { actions: [read('action-000B', { teamId: 'B', runnerId: 'q1' })] }, NOW)).status).toBe(200);
+    expect((await store.load()).actions.filter((a) => a.refereeId === 'ref-S').map((a) => a.id)).toEqual(['action-0001', 'action-000B']);
+  });
+  it('reçoit ses deux tapis, et pas les autres', async () => {
+    await store.saveReferee(referee({ id: 'ref-S', name: 'Secours', extraTeamIds: ['B'] }));
+    const v = refereeView(await store.load(), BACKUP);
+    expect(v.teams.map((t) => t.id).sort()).toEqual(['A', 'B']);
+    expect(v.me).toMatchObject({ teamId: 'A', teamIds: ['A', 'B'] });
+  });
+  it('un arbitre sans secours reste refusé sur un autre tapis', async () => {
+    await postActions(store, ADMIN, { actions: [{ id: 'action-strt', at: T0, device: 'd', kind: 'start' }] }, NOW);
+    expect((await postActions(store, REF, { actions: [read('action-000B', { teamId: 'B', runnerId: 'q1' })] }, NOW)).status).toBe(400);
   });
 });

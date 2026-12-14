@@ -1,3 +1,4 @@
+import { covers } from '@/core/referees';
 import Link from 'next/link';
 import { PrintButton } from '@/app/admin/PrintButton';
 import { fr } from '@/core/fr';
@@ -38,7 +39,7 @@ export default async function PaperSheets({ searchParams }: { searchParams: Prom
 
       {shown.map((t) => {
         const team = runners.filter((r) => r.teamId === t.id && !r.archived).sort((a, b) => a.sort - b.sort);
-        const refs = referees.filter((r) => r.teamId === t.id && r.active).map((r) => r.name);
+        const refs = referees.filter((r) => covers(r, t.id) && r.active).map((r) => (r.teamId === t.id ? r.name : `${r.name} (secours)`));
         return (
           <article key={t.id} className="sheet" style={{ '--team': t.color } as React.CSSProperties}>
             <header className="sheet-head">

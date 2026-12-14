@@ -247,3 +247,11 @@ small { color: #5b5d7c; font-weight: 400; }
 .call-now .f { flex: 1 1 220px; }
 .call-now small { flex-basis: 100%; }
 @media (max-width: 720px) { .call-forms { grid-template-columns: 1fr; } }
+
+/* Fiche arbitre modifiable directement, et arbitres de secours d'un tapis. */
+.ref-form { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #e5e7f0); }
+.ref-extra { flex-basis: 100%; border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.ref-extra legend { font-weight: 700; margin-bottom: 2px; }
+.ref-extra small { flex-basis: 100%; }
+.ref-backup { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ref-backup .chip { background: var(--navy, #000064); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; }

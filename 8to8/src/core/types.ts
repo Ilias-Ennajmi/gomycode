@@ -31,6 +31,8 @@ export type Referee = {
   name: string;
   /** Le tapis de l'arbitre. */
   teamId: Id;
+  /** Tapis qu'il couvre aussi, en secours (pause, absence de l'arbitre en titre). */
+  extraTeamIds?: Id[] | null;
   codeHash: string;
   /** Copie chiffrée du code, pour la page Jour J. Ne quitte jamais le serveur. */
   codeSeal?: string | null;

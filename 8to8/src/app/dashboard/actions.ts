@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { postActions } from '@/core/api';
 import { fr } from '@/core/fr';
 import { parseKm } from '@/core/km';
-import { CALL_LEAD_MS } from '@/core/rounds';
+import { MANUAL_CALL_DELAY_MS } from '@/core/rounds';
 import { formatClock } from '@/core/time';
 import { requireRole } from '@/core/session';
 import { getStore } from '@/core/store';
@@ -64,13 +64,13 @@ const backTo = (form: FormData) => {
 };
 const go = (form: FormData, kind: 'ok' | 'err', msg: string): never => redirect(`${backTo(form)}?${kind}=${encodeURIComponent(msg)}#appel`);
 
-/** Tous les tapis saisissent leur chiffre dans une minute, au même instant. Un message facultatif s'affiche avec l'appel. */
+/** Tous les tapis saisissent leur chiffre dans vingt secondes, au même instant. Un message facultatif s'affiche avec l'appel. */
 export async function callNow(form: FormData) {
   await requireRole('admin');
   const store = getStore();
   const { settings, actions } = await store.load();
   if (!actions.some((a) => a.kind === 'start')) go(form, 'err', fr.dash.call.notStarted);
-  const at = Date.now() + CALL_LEAD_MS;
+  const at = Date.now() + MANUAL_CALL_DELAY_MS;
   if (at >= settings.endAt) go(form, 'err', fr.dash.call.tooLate);
   await store.saveSettings({ call: { at, text: String(form.get('text') ?? '').trim().slice(0, 140) } });
   revalidatePath('/dashboard');

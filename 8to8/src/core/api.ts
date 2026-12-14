@@ -1,3 +1,4 @@
+import { covers, refereeTeamIds } from './referees';
 import { computeRace } from './race';
 import { parseImage } from './images';
 import { autoPublish } from './rounds';
@@ -111,7 +112,7 @@ function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: numbe
     if (t && (t.kind === 'reading' || t.kind === 'switch' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
   }
   if (teamId === undefined) return null;
-  if (teamId === ref.teamId) return late ? { ...a, refereeId: ref.id, flag: 'reassigned' } : { ...a, refereeId: ref.id };
+  if (covers(ref, teamId)) return late ? { ...a, refereeId: ref.id, flag: 'reassigned' } : { ...a, refereeId: ref.id };
   // Saisie faite pour son ancien tapis, avant d'en changer : reçue, mais signalée à l'organisateur.
   // L'heure `a.at` vient du téléphone : la fenêtre se mesure aussi à l'heure du serveur, sinon il suffirait d'antidater.
   if (teamId === ref.prevTeamId && ref.movedAt && a.at <= ref.movedAt && now - ref.movedAt <= DRAIN_MS) return { ...a, refereeId: ref.id, flag: 'reassigned' };
@@ -175,22 +176,22 @@ export function refereeView(data: RaceData, actor: Actor) {
       const t = byId.get(a.target);
       return !!t && t.kind !== 'edit' && t.kind !== 'void' && mine(t);
     }
-    if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'adjust') return a.teamId === me.teamId;
-    if (a.kind === 'pause' || a.kind === 'resume') return a.teamId === undefined || a.teamId === me.teamId;
+    if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'adjust') return covers(me, a.teamId);
+    if (a.kind === 'pause' || a.kind === 'resume') return a.teamId === undefined || covers(me, a.teamId);
     return true;
   };
   return {
     ...data,
     settings,
-    teams: data.teams.filter((t) => t.id === me.teamId),
+    teams: data.teams.filter((t) => covers(me, t.id)),
     // Les téléphones des coureurs ne servent qu'à l'organisateur.
-    runners: data.runners.filter((r) => r.teamId === me.teamId).map((r) => ({ ...r, phone: '' })),
+    runners: data.runners.filter((r) => covers(me, r.teamId)).map((r) => ({ ...r, phone: '' })),
     actions: data.actions.filter(mine),
     media: [],
     proofs: data.proofs.filter((p) => byId.get(p.actionId) && mine(byId.get(p.actionId) as Action)),
-    nudges: data.nudges.filter((n) => n.teamId === me.teamId),
-    referees: referees.filter((r) => r.teamId === me.teamId),
-    me: { id: me.id, name: me.name, teamId: me.teamId },
+    nudges: data.nudges.filter((n) => covers(me, n.teamId)),
+    referees: referees.filter((r) => refereeTeamIds(r).some((t) => covers(me, t))),
+    me: { id: me.id, name: me.name, teamId: me.teamId, teamIds: refereeTeamIds(me) },
   };
 }
 

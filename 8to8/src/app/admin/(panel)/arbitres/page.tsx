@@ -24,31 +24,40 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
   const url = (path: string) => publicUrl(h, path) ?? path;
   const inactive = referees.filter((r) => !r.active).sort((a, b) => a.name.localeCompare(b.name));
   const teamOf = new Map(teams.map((t) => [t.id, t]));
+  const backups = referees.filter((r) => r.active && (r.extraTeamIds ?? []).length > 0);
 
+  /** Fiche modifiable directement : nom, tapis, tapis de secours, code choisi. Un seul bouton Enregistrer. */
   const Edit = ({ r }: { r: Referee }) => (
-    <details className="ref-more">
-      <summary>{H.edit}</summary>
-      <div className="ref-more-body">
-        <form action={updateReferee} className="ref-edit">
-          <input type="hidden" name="id" value={r.id} />
-          <label className="f">{A.name}<input name="name" defaultValue={r.name} maxLength={40} required /></label>
-          <label className="f">
-            {fr.common.treadmill}
-            <select name="teamId" defaultValue={r.teamId}>
-              {list.map((x) => <option key={x.id} value={x.id}>{x.treadmill} · {x.name}</option>)}
-            </select>
-          </label>
-          <button className="b">{fr.common.save}</button>
+    <div className="ref-more-body">
+      <form action={updateReferee} className="ref-edit ref-form">
+        <input type="hidden" name="id" value={r.id} />
+        <label className="f">{A.name}<input name="name" defaultValue={r.name} maxLength={40} required /></label>
+        <label className="f">
+          {fr.common.treadmill}
+          <select name="teamId" defaultValue={r.teamId}>
+            {list.map((x) => <option key={x.id} value={x.id}>{x.treadmill} · {x.name}</option>)}
+          </select>
+        </label>
+        <label className="f">{A.code}<input name="code" inputMode="numeric" pattern="[0-9 ]{6,7}" maxLength={7} placeholder={A.codeKeep} autoComplete="off" /></label>
+        {list.length > 1 && (
+          <fieldset className="ref-extra">
+            <legend>{A.extra}</legend>
+            {list.filter((x) => x.id !== r.teamId).map((x) => (
+              <label key={x.id} className="check"><input type="checkbox" name="extra" value={x.id} defaultChecked={(r.extraTeamIds ?? []).includes(x.id)} /> {fr.common.treadmill} {x.treadmill} · {x.name}</label>
+            ))}
+            <small className="muted">{A.extraNote}</small>
+          </fieldset>
+        )}
+        <button className="b b-main">{fr.common.save}</button>
+      </form>
+      <div className="ref-tools">
+        <form action={setRefereeActive}>
+          <input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.active ? '0' : '1'} />
+          <button className="b b-text">{r.active ? A.deactivate : A.activate}</button>
         </form>
-        <div className="ref-tools">
-          <form action={setRefereeActive}>
-            <input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.active ? '0' : '1'} />
-            <button className="b b-text">{r.active ? A.deactivate : A.activate}</button>
-          </form>
-          {!used.has(r.id) && <form action={deleteReferee}><input type="hidden" name="id" value={r.id} /><button className="b b-text b-danger-text">{fr.common.delete}</button></form>}
-        </div>
+        {!used.has(r.id) && <form action={deleteReferee}><input type="hidden" name="id" value={r.id} /><button className="b b-text b-danger-text">{fr.common.delete}</button></form>}
       </div>
-    </details>
+    </div>
   );
 
   const Row = ({ r, team }: { r: Referee; team: Team }) => {
@@ -94,6 +103,12 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
             <h2 className="hub-team-title"><span className="team-no">{fr.common.treadmill} {t.treadmill}</span> {t.name}</h2>
             {mine.length === 0 && <p className="chip-warn">{A.none}</p>}
             {mine.map((r) => <Row key={r.id} r={r} team={t} />)}
+            {backups.filter((r) => (r.extraTeamIds ?? []).includes(t.id)).map((r) => (
+              <p key={r.id} className="ref-backup">
+                <a href={`#arbitre-${r.id}`}><strong>{r.name}</strong></a> <span className="chip">{A.backup}</span>{' '}
+                <span className="muted">{A.backupOf(teamOf.get(r.teamId)?.treadmill ?? 0)}</span>
+              </p>
+            ))}
             <form action={createReferee} className="ref-edit ref-new">
               <input type="hidden" name="teamId" value={t.id} />
               <label className="f">{A.newName}<input name="name" maxLength={40} required placeholder={A.placeholder} /></label>

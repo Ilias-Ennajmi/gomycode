@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
-import { requireRole } from '@/core/session';
+import { hashCode, requireRole, sealSecret } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Referee } from '@/core/types';
 import { freshCode } from '../../codes';
@@ -50,10 +50,21 @@ export async function updateReferee(form: FormData) {
   const teamId = str(form, 'teamId');
   if (name.length < 1 || name.length > 40) err(A.errName);
   if (!data.teams.some((t) => t.id === teamId)) err(A.errTeam);
+  const live = new Set(data.teams.filter((t) => !t.archived).map((t) => t.id));
+  const extraTeamIds = [...new Set(form.getAll('extra').map(String))].filter((id) => live.has(id) && id !== teamId);
+  // Code choisi à la main (facile à dicter) : six chiffres, jamais celui d'un autre arbitre.
+  const code = str(form, 'code').replace(/\s/g, '');
+  let codeChange: Partial<Referee> = {};
+  if (code) {
+    if (!/^\d{6}$/.test(code)) err(A.errCode);
+    const codeHash = hashCode(code);
+    if (data.referees.some((x) => x.id !== ref.id && x.codeHash === codeHash)) err(A.errCodeUsed);
+    if (codeHash !== ref.codeHash) codeChange = { codeHash, codeSeal: sealSecret(code), gen: ref.gen + 1 };
+  }
   // Changement de tapis : ses saisies d'avant, peut-être encore dans son téléphone, restent recevables.
   const moved = teamId !== ref.teamId ? { prevTeamId: ref.teamId, movedAt: Date.now() } : {};
-  await store.saveReferee({ ...ref, name, teamId, ...moved });
-  ok();
+  await store.saveReferee({ ...ref, name, teamId, extraTeamIds, ...moved, ...codeChange });
+  showRow(ref.id, A.saved(name));
 }
 
 export async function regenerateCode(form: FormData) {
