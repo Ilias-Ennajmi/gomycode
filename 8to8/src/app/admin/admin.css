@@ -255,3 +255,8 @@ small { color: #5b5d7c; font-weight: 400; }
 .ref-extra small { flex-basis: 100%; }
 .ref-backup { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ref-backup .chip { background: var(--navy, #000064); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+
+/* Sur téléphone, les menus défilent de côté au lieu de passer sur plusieurs lignes. */
+@media (max-width: 720px) {
+  .adm-top nav, .adm-setup { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+}

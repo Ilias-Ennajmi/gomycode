@@ -18,6 +18,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Link href="/dashboard/arbitres">{D.refs.nav}</Link>
         <Link href="/dashboard/journal">{D.nav.journal}</Link>
         <Link href="/dashboard/coureurs">{fr.share.runnersNav}</Link>
+        <Link href="/dashboard/resultats">{D.nav.results}</Link>
+        <Link href="/dashboard/synthese">{D.nav.summary}</Link>
+        <Link href="/dashboard/feuilles">{D.nav.sheets}</Link>
       </nav>
       {children}
     </Shell>

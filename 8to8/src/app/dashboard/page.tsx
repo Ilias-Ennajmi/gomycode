@@ -76,6 +76,8 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
         </table>
       </div>
 
+      <details className="dash-stats">
+      <summary>{D.stats}</summary>
       <h2>{D.curve}</h2>
       <HourlyChart from={from} to={race.endAt} series={d.teams.map((t) => ({ id: t.teamId, name: t.team.name, color: t.team.color, points: d.curves.find((c) => c.teamId === t.teamId)?.points ?? [] }))} />
 
@@ -85,6 +87,8 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
 
       <h2>{D.timeline}</h2>
       <Timeline d={d} />
+
+      </details>
 
       <h2 id="ajustement">{D.adjust}</h2>
       <form action={addAdjustment} className="card form">

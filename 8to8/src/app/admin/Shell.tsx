@@ -36,6 +36,7 @@ export async function Shell({ children, wide }: { children: React.ReactNode; wid
           <span className="adm-setup-label">{N.setup}</span>
           <NavLink href="/admin" exact also="/admin/equipes/">{N.teams}</NavLink>
           <NavLink href="/admin/arbitres">{N.referees}</NavLink>
+          <NavLink href="/admin/medias">{N.media}</NavLink>
           <NavLink href="/admin/imprimer">{N.print}</NavLink>
           <NavLink href="/admin/reglages">{N.settings}</NavLink>
         </nav>

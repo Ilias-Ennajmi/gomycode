@@ -410,6 +410,18 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     ring();
   }, [calls, data?.me, now]);
 
+  // Lien « Corriger » du tableau de bord : /arbitre?tapis=<équipe> ouvre directement l'historique de ce tapis.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (deepLinked.current || !data || !race) return;
+    deepLinked.current = true;
+    const want = new URLSearchParams(window.location.search).get('tapis');
+    if (want && teams.some((t) => t.id === want)) {
+      setSelected(want);
+      setSheet({ step: 'history', teamId: want });
+    }
+  }, [data, race, teams]);
+
   if (!data || !race) return <main className="ref ref-empty">{T.loading}</main>;
 
   const me = data.me;

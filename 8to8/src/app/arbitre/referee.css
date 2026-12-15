@@ -60,8 +60,9 @@
 .ref-top-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ref-top-actions form { display: contents; }
 
-.ref-link { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--mist); }
-.ref-link i { width: 14px; height: 14px; border-radius: 50%; background: var(--ok); }
+.ref-link { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: var(--mist); padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.08); }
+.ref-link[data-state='bad'] { background: var(--alert); color: #fff; }
+.ref-link i { width: 16px; height: 16px; border-radius: 50%; background: var(--ok); }
 .ref-link[data-state='busy'] i { background: var(--volt); }
 .ref-link[data-state='bad'] i { background: var(--alert); }
 
@@ -394,3 +395,12 @@
 
 /* Tant que le son n'a pas été testé, le bouton se voit : un téléphone muet ne prévient pas l'arbitre. */
 .ref-sound { border-color: #ffe600; color: #ffe600; font-weight: 700; }
+
+/* Petits téléphones : le clavier entier et « Valider » tiennent à l'écran sans défiler. */
+@media (max-height: 700px) {
+  .keypad { gap: 8px; }
+  .keypad-display strong { font-size: 52px; }
+  .keypad-keys { gap: 6px; }
+  .keypad-keys button { min-height: 52px; font-size: 28px; }
+  .keypad-foot { position: sticky; bottom: 0; padding-top: 6px; background: inherit; }
+}

@@ -16,6 +16,12 @@ const data = (over: Partial<RaceData> = {}): RaceData => ({
 const state = (d: RaceData, adminSaved = true) => Object.fromEntries(hubChecks(d, { now: T0 - HOUR, adminSaved }).map((c) => [c.key, c.ok]));
 
 describe('vérifications du matin', () => {
+  it('deux équipes sur le même tapis : signalé', () => {
+    const d = data();
+    d.teams = d.teams.map((t) => ({ ...t, treadmill: 1 }));
+    expect(state(d).treadmills).toBe(false);
+  });
+
   it('tout est prêt', () => {
     expect(Object.values(state(data())).every(Boolean)).toBe(true);
   });

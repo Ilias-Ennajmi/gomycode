@@ -1,3 +1,4 @@
+import { AutoSubmit } from '../../AutoSubmit';
 import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { fr } from '@/core/fr';
@@ -46,7 +47,7 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
             </li>
           ))}
         </ul>
-        <form id="rotation" action={saveRotation} className="form-foot"><SubmitButton className="b b-main">{fr.common.save}</SubmitButton></form>
+        <form id="rotation" action={saveRotation} className="form-foot"><SubmitButton className="b b-main">{fr.common.save}</SubmitButton><AutoSubmit formId="rotation" /></form>
       </div>
 
       <h2>{fr.admin.nav.media}</h2>

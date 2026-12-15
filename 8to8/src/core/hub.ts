@@ -1,6 +1,6 @@
 import type { RaceData } from './types';
 
-export type HubCheckKey = 'rehearsal' | 'times' | 'teams' | 'referees' | 'codes' | 'password';
+export type HubCheckKey = 'rehearsal' | 'times' | 'teams' | 'treadmills' | 'referees' | 'codes' | 'calls' | 'password';
 export type HubCheck = { key: HubCheckKey; ok: boolean };
 
 /** Ce qu'il faut vérifier le matin du jour J. Chaque point se lit dans les données, rien à cocher à la main. */
@@ -13,8 +13,12 @@ export function hubChecks(data: RaceData, opts: { now: number; adminSaved: boole
     { key: 'rehearsal', ok: !s.rehearsal },
     { key: 'times', ok: s.endAt > opts.now },
     { key: 'teams', ok: teams.length > 0 && teams.every((t) => size(t.id) >= s.minTeamSize && size(t.id) <= s.maxTeamSize) },
+    // Deux équipes sur le même tapis : les arbitres et l'écran les confondraient.
+    { key: 'treadmills', ok: new Set(teams.map((t) => t.treadmill)).size === teams.length },
     { key: 'referees', ok: teams.length > 0 && teams.every((t) => active.some((r) => r.teamId === t.id)) },
     { key: 'codes', ok: active.every((r) => !!r.codeSeal) },
+    // Les appels synchronisés réglés : sans intervalle, aucun téléphone ne sonne pour les relevés.
+    { key: 'calls', ok: s.roundMin > 0 },
     { key: 'password', ok: opts.adminSaved },
   ];
 }

@@ -44,7 +44,7 @@ tr:last-child td { border-bottom: 0; }
 }
 .chart-tip b { margin-left: auto; padding-left: 14px; }
 
-.balance { display: grid; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); gap: 16px; }
+.balance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr)); gap: 16px; }
 .balance .card + .card { margin-top: 0; }
 .balance-team { border-top: 8px solid var(--team); }
 .balance-team h3 { margin: 0 0 6px; font: 700 24px/1.1 var(--display); text-transform: uppercase; }
@@ -125,3 +125,13 @@ tr[data-over='true'] td:first-child { font-weight: 700; }
 .share-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .share-acts .b { min-height: 36px; padding: 6px 12px; }
 
+
+/* Statistiques repliées : la page montre d'abord ce qui demande une action. */
+.dash-stats { margin-top: 28px; }
+.dash-stats > summary { cursor: pointer; font: 700 20px/1.2 var(--display); text-transform: uppercase; padding: 12px 0; }
+.round-nudge { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.round-nudge select { max-width: 200px; }
+@media (max-width: 720px) {
+  .dash-nav { overflow-x: auto; white-space: nowrap; }
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+}

@@ -99,9 +99,14 @@ export function Round({ d }: { d: DashboardData }) {
                         {held(r) ? <ConfirmSubmit label={R.publishAnyway} question={R.publishAnywayAsk(t.name)} className="b" /> : <SubmitButton className="b b-main">{R.publish}</SubmitButton>}
                       </form>
                     )}
+                    <a className="b b-text" href={`/arbitre?tapis=${r.teamId}`} target="_blank" rel="noreferrer">{R.fix}</a>
                     {!r.filled && (
-                      <form action={nudgeTeam}>
+                      <form action={nudgeTeam} className="round-nudge">
                         <input type="hidden" name="teamId" value={r.teamId} />
+                        <select name="text" aria-label={R.nudgeAny} defaultValue="">
+                          <option value="">{R.nudgeAny}</option>
+                          {R.nudgePresets.map((p) => <option key={p} value={p}>{p}</option>)}
+                        </select>
                         <SubmitButton className="b b-text">{R.nudge}</SubmitButton>
                       </form>
                     )}
