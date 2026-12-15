@@ -1,12 +1,16 @@
+import { requireRole } from '@/core/session';
 import { fr } from '@/core/fr';
 import { getStore } from '@/core/store';
 import { addMedia, deleteMedia } from '../../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { ImageField } from '../../ImageField';
+import { ConfirmSubmit, SubmitButton } from '../../Tools';
 
 const T = fr.admin.media;
 
 export default async function Medias({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const { media, teams, runners } = await getStore().load();
   const list = [...media].sort((a, b) => a.sort - b.sort);
@@ -25,7 +29,7 @@ export default async function Medias({ searchParams }: { searchParams: FlashPara
               <strong>{m.title || T[m.kind]}</strong>
               <span className="muted">{T[m.kind]}{m.url ? ` · ${m.url}` : ''}</span>
             </div>
-            <form action={deleteMedia}><input type="hidden" name="id" value={m.id} /><button className="b b-text">{fr.common.delete}</button></form>
+            <form action={deleteMedia}><input type="hidden" name="id" value={m.id} /><ConfirmSubmit label={fr.common.delete} question={fr.common.deleteAsk(m.title || T[m.kind])} /></form>
           </li>
         ))}
       </ul>
@@ -93,7 +97,7 @@ export default async function Medias({ searchParams }: { searchParams: FlashPara
         <label className="f">{T.title}<input name="title" maxLength={60} /></label>
         <div className="f-wide"><ImageField name="image" currentId={null} mode="picture" label={T.file} /></div>
         <label className="f f-wide">{T.url}<input name="url" type="url" placeholder="https://" /></label>
-        <div className="form-foot f-wide"><button className="b b-main">{T.add}</button></div>
+        <div className="form-foot f-wide"><SubmitButton className="b b-main">{T.add}</SubmitButton></div>
       </form>
     </>
   );

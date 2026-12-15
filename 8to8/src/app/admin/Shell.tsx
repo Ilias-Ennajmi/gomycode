@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { fr } from '@/core/fr';
-import { getStore } from '@/core/store';
+import { loadForRequest } from '@/core/load';
 import { logoutAdmin } from '../auth';
 import { NavLink } from './NavLink';
 import './admin.css';
@@ -9,7 +9,7 @@ const N = fr.admin.nav;
 
 /** En-tête commun au back-office et au tableau de bord. */
 export async function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
-  const { settings } = await getStore().load();
+  const { settings } = await loadForRequest();
   return (
     <div className="adm">
       <header className="adm-head">

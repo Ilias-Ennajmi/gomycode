@@ -24,6 +24,17 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const km = (dam: number) => r2(dam / 100);
 const hm = (epoch: number) => formatClock(epoch).slice(0, 5);
 
+/**
+ * Un nom qui commence comme une formule (« =… », « +… ») serait exécuté par Google Sheets :
+ * on le désamorce par une apostrophe, invisible dans la feuille.
+ */
+function defuse<V>(v: V): V {
+  if (typeof v === 'string') return (/^[=+\-@]/.test(v) ? `'${v}` : v) as V;
+  if (Array.isArray(v)) return v.map(defuse) as V;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, defuse(x)])) as V;
+  return v;
+}
+
 export function buildBackup(data: RaceData, now: number, origin: string): Backup {
   const s = data.settings;
   const race = computeRace(s, data.teams, data.actions, now);
@@ -129,7 +140,7 @@ export function buildBackup(data: RaceData, now: number, origin: string): Backup
       };
     });
 
-  return { generatedAt: now, clock: formatClock(now), status: race.status, start: hm(s.startAt), end: hm(s.endAt), roundMin: s.roundMin, teams };
+  return { generatedAt: now, clock: formatClock(now), status: race.status, start: hm(s.startAt), end: hm(s.endAt), roundMin: s.roundMin, teams: defuse(teams) };
 }
 
 /** Clé de la sauvegarde : une variable d'environnement de moins de 24 caractères compte comme absente. */

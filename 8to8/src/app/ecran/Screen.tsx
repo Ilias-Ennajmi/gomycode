@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useNow } from '@/client/usePoll';
+import { fr } from '@/core/fr';
 import type { PublicSnapshot } from '@/core/snapshot';
 import { Classement } from './Classement';
 import { Countdown } from './Countdown';
@@ -35,7 +36,7 @@ export function Screen({ snapshot, stale, aside, overlay }: {
   const finalHour = snapshot !== null && snapshot.startedAt !== null && snapshot.settings.endAt - now <= 3_600_000 && now < snapshot.settings.endAt;
 
   return (
-    <div className="ecran" data-final-hour={finalHour}>
+    <div className="ecran" data-final-hour={finalHour} data-stale={stale}>
       <div className="stage" ref={stage}>
         <Header brand={snapshot?.settings.brand ?? null} />
         {snapshot && (
@@ -51,7 +52,8 @@ export function Screen({ snapshot, stale, aside, overlay }: {
           </>
         )}
         {overlay}
-        {stale && <i className="stale-dot" aria-hidden />}
+        {!snapshot && <p className="stage-boot">{stale ? fr.screen.reconnecting : fr.screen.connecting}</p>}
+        {snapshot && stale && <p className="stale-banner" role="status">{fr.screen.reconnecting}</p>}
       </div>
     </div>
   );

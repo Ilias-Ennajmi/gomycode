@@ -14,6 +14,10 @@ const MAX_DAM = 99_999;
 const MAX_BATCH = 500;
 /** Tolérance sur l'horloge : au-delà, l'heure d'une action est ramenée à l'heure du serveur. */
 const FUTURE_MS = 5000;
+/** Une action datée de plus de six heures avant le départ (ou avant maintenant, s'il est plus tôt) est refusée. */
+const PAST_MS = 6 * 3_600_000;
+/** Plafond du journal : bien au-delà d'une course réelle (quelques milliers d'actions), il protège la base d'un téléphone emballé. */
+export const MAX_ACTIONS = 50_000;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isInt = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
@@ -26,7 +30,8 @@ const isStr = (v: unknown, max: number): v is string => typeof v === 'string' &&
 function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAction | null {
   if (!isObj(raw)) return null;
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) return null;
-  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at) || raw.at <= 0) return null;
+  const floor = Math.min(data.settings.startAt, now) - PAST_MS;
+  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at) || raw.at < floor) return null;
   const base = { id: raw.id, at: Math.min(Math.round(raw.at), now + FUTURE_MS), device: isStr(raw.device, 40) ? raw.device : '?' };
   const team = (id: unknown) => typeof id === 'string' && data.teams.some((t) => t.id === id);
   const runnerIn = (id: unknown, teamId?: unknown) =>
@@ -74,7 +79,7 @@ function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAc
         a.runnerId = raw.runnerId as Id;
       }
       if (raw.newAt !== undefined) {
-        if (typeof raw.newAt !== 'number' || !Number.isFinite(raw.newAt) || raw.newAt <= 0) return null;
+        if (typeof raw.newAt !== 'number' || !Number.isFinite(raw.newAt) || raw.newAt < floor) return null;
         a.newAt = Math.min(Math.round(raw.newAt), now + FUTURE_MS);
       }
       return a.dam === undefined && a.runnerId === undefined && a.newAt === undefined ? null : a;
@@ -156,6 +161,7 @@ export async function postActions(store: Store, actor: Actor | null, body: unkno
     else if (locked && a.kind !== 'publish') return { status: 403, body: { error: 'locked' } };
     else if (a.kind === 'lock') locked = true;
   }
+  if (data.actions.length + fresh.length > MAX_ACTIONS) return { status: 507, body: { error: 'full' } };
   const res = await store.append(cleaned, actor.role);
   return { status: 200, body: res };
 }
@@ -202,6 +208,7 @@ export async function postProof(store: Store, actor: Actor | null, body: unknown
     return { status: 400, body: { error: 'bad_request' } };
   }
   if (body.dataUrl.length > 560_000) return { status: 413, body: { error: 'too_big' } };
+  if (Math.abs(body.takenAt - Date.now()) > 7 * 86_400_000) return { status: 400, body: { error: 'bad_request' } };
   const data = await store.load();
   const a = data.actions.find((x) => x.id === body.actionId);
   // Le relevé n'est pas encore arrivé : le téléphone réessaiera après l'avoir envoyé.
@@ -228,12 +235,14 @@ let lastAuto = 0;
 const AUTO_EVERY_MS = 10_000;
 
 /** Le filet de sécurité de la publication : pas de tâche planifiée, il tourne à l'occasion d'une requête. */
-export async function runAutoPublish(store: Store, now: number, force = false): Promise<void> {
-  if (!force && Math.abs(now - lastAuto) < AUTO_EVERY_MS) return;
+/** Renvoie `true` si une publication a été écrite (la course lue avant est alors dépassée). */
+export async function runAutoPublish(store: Store, now: number, force = false): Promise<boolean> {
+  if (!force && Math.abs(now - lastAuto) < AUTO_EVERY_MS) return false;
   lastAuto = now;
   const data = await store.load();
   const a = autoPublish(data, computeRace(data.settings, data.teams, data.actions, now), now);
   if (a) await store.append([a], 'admin');
+  return a !== null && a !== undefined;
 }
 
 let cache: { v: number; at: number; snap: PublicSnapshot } | null = null;

@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import { headers } from 'next/headers';
 import { AutoRefresh } from '@/app/dashboard/AutoRefresh';
 import { CallPanel } from '@/app/dashboard/CallPanel';
@@ -11,7 +12,7 @@ import { getStore } from '@/core/store';
 import { TEST_DURATIONS } from '@/core/testrace';
 import { formatClock } from '@/core/time';
 import { Flash, type FlashParams } from '../../Flash';
-import { ConfirmSubmit, CopyButton, QrToggle } from '../../Tools';
+import { ConfirmSubmit, CopyButton, QrToggle, SubmitButton } from '../../Tools';
 import { restartTest, startRehearsal, startTest, stopTest, wipeRace } from '../repetition/actions';
 import '../jour-j/jourj.css';
 import './test.css';
@@ -22,6 +23,8 @@ const hhmm = (t: number) => formatClock(t).slice(0, 5).replace(':', ' h ');
 
 /** L'outil de test : une course d'essai en un clic, ses liens, ses arbitres, et de quoi la relancer ou l'arrêter. */
 export default async function Test({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const data = await getStore().load();
   const { settings: s, actions } = data;
@@ -60,7 +63,7 @@ export default async function Test({ searchParams }: { searchParams: FlashParams
               <label><input type="radio" name="start" value="now" defaultChecked /> {T.startNow}</label>
               <label><input type="radio" name="start" value="later" /> {T.startLater}</label>
             </fieldset>
-            <div className="form-foot f-wide"><button className="b b-main">{T.go}</button></div>
+            <div className="form-foot f-wide"><SubmitButton className="b b-main">{T.go}</SubmitButton></div>
           </form>
         )}
         {blocked && (

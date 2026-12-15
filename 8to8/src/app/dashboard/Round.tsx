@@ -2,6 +2,7 @@ import { fr } from '@/core/fr';
 import { formatHm, formatKm } from '@/core/km';
 import { HELD, IDLE_ALERT_MS, roundAt } from '@/core/rounds';
 import { formatClock } from '@/core/time';
+import { ConfirmSubmit, SubmitButton } from '../admin/Tools';
 import { nudgeTeam, publishTeams } from './actions';
 import type { DashboardData } from './data';
 
@@ -43,12 +44,12 @@ export function Round({ d }: { d: DashboardData }) {
         <div className="round-tools">
           <form action={publishTeams}>
             <input type="hidden" name="cut" value={cut(ready)} />
-            <button className="b b-main" disabled={ready.length === 0}>{R.publishReady(ready.length)}</button>
+            {ready.length === 0 ? <button className="b b-main" disabled>{R.publishReady(0)}</button> : <SubmitButton className="b b-main">{R.publishReady(ready.length)}</SubmitButton>}
           </form>
           {withPending.length > ready.length && (
             <form action={publishTeams}>
               <input type="hidden" name="cut" value={cut(withPending)} />
-              <button className="b">{R.publishAll}</button>
+              <ConfirmSubmit label={R.publishAll} question={R.publishAllAsk} className="b" />
             </form>
           )}
         </div>
@@ -95,13 +96,13 @@ export function Round({ d }: { d: DashboardData }) {
                     {r.pendingCount > 0 && (
                       <form action={publishTeams}>
                         <input type="hidden" name="cut" value={`${r.teamId}:${r.maxSeq}`} />
-                        <button className={held(r) ? 'b' : 'b b-main'}>{held(r) ? R.publishAnyway : R.publish}</button>
+                        {held(r) ? <ConfirmSubmit label={R.publishAnyway} question={R.publishAnywayAsk(t.name)} className="b" /> : <SubmitButton className="b b-main">{R.publish}</SubmitButton>}
                       </form>
                     )}
                     {!r.filled && (
                       <form action={nudgeTeam}>
                         <input type="hidden" name="teamId" value={r.teamId} />
-                        <button className="b b-text">{R.nudge}</button>
+                        <SubmitButton className="b b-text">{R.nudge}</SubmitButton>
                       </form>
                     )}
                   </td>

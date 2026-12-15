@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import { fr } from '@/core/fr';
 import { formatHm, formatKm } from '@/core/km';
 import { getStore } from '@/core/store';
@@ -5,10 +6,13 @@ import { epochToWall, formatClock, offsetLabel } from '@/core/time';
 import { saveBrand, saveSecrets, saveSettings } from '../../actions';
 import { Flash, type FlashParams } from '../../Flash';
 import { ImageField } from '../../ImageField';
+import { SubmitButton } from '../../Tools';
 
 const T = fr.admin.settings;
 
 export default async function Reglages({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const { settings: s } = await getStore().load();
   // Plus petite équipe pour laquelle le minimum demandé dépasse la part égale, si elle est autorisée.
@@ -55,7 +59,7 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
         <label className="f">{T.minStint}<input name="minStintMin" inputMode="numeric" defaultValue={s.balance.minStintMin} required /></label>
         <p className="muted f-wide">{T.minRunNote(formatHm(s.balance.minRunMin * 60_000), s.balance.warnBeforeMin > 0 ? formatClock(s.endAt - s.balance.warnBeforeMin * 60_000).slice(0, 5) : null, capFrom !== null && capFrom <= s.maxTeamSize ? capFrom : null)}</p>
         <p className="muted f-wide">{T.minStintNote(s.balance.minStintMin)}</p>
-        <div className="form-foot f-wide"><button className="b b-main">{fr.common.save}</button></div>
+        <div className="form-foot f-wide"><SubmitButton className="b b-main">{fr.common.save}</SubmitButton></div>
       </form>
 
       <form action={saveBrand} className="card form">
@@ -63,7 +67,7 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
         <p className="muted f-wide">{T.brandNote}</p>
         <ImageField name="asics" currentId={s.brand.asicsId} mode="logo" label={T.asics} fallback="/brand/asics-navy.png" />
         <ImageField name="planet" currentId={s.brand.planetId} mode="logo" label={T.planet} fallback="/brand/planet-sport-black.png" />
-        <div className="form-foot f-wide"><button className="b b-main">{fr.common.save}</button></div>
+        <div className="form-foot f-wide"><SubmitButton className="b b-main">{fr.common.save}</SubmitButton></div>
       </form>
 
       <form action={saveSecrets} className="card form">
@@ -71,7 +75,7 @@ export default async function Reglages({ searchParams }: { searchParams: FlashPa
         <p className="muted f-wide">{T.keep}</p>
         <p className="muted f-wide">{T.refereeCodes}</p>
         <label className="f">{T.adminPassword}<input name="admin" type="password" autoComplete="new-password" minLength={4} /></label>
-        <div className="form-foot f-wide"><button className="b b-main">{fr.common.save}</button></div>
+        <div className="form-foot f-wide"><SubmitButton className="b b-main">{fr.common.save}</SubmitButton></div>
       </form>
 
     </>

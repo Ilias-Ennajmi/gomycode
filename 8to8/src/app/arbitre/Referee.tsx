@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, isCachedResponse } from '@/client/clock';
+import { fetchT } from '@/client/net';
 import { shrinkImage } from '@/client/image';
+import { armSound, ring, soundReady, tick } from '@/client/sound';
 import { proofs } from '@/client/proofs';
 import { createQueue, type Queue, type SendResult } from '@/client/queue';
 import { useNow } from '@/client/usePoll';
@@ -25,6 +27,7 @@ const DEVICE_KEY = 'e8_device';
 const POLL_MS = 2000;
 const UNDO_MS = 30_000;
 const NEXT_KEY = 'e8_next';
+const PROOF_KEY = 'e8_proof_for';
 /** Le rappel d'un tour ou d'une relance sonne à nouveau toutes les 45 secondes tant que rien n'est saisi. */
 const RING_EVERY_MS = 45_000;
 
@@ -37,51 +40,9 @@ type TeamCall = CallPhase & { teamId: Id };
 /** Marge, après la fenêtre, pour finir une saisie commencée (confirmation d'un chiffre douteux). */
 const STAMP_GRACE_MS = 5_000;
 
-/** Bip court du compte à rebours. */
-function tick(freq = 660): void {
-  try {
-    navigator.vibrate?.(80);
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = freq;
-    g.gain.value = 0.2;
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.12);
-    setTimeout(() => void ctx.close(), 600);
-  } catch {
-    // Pas de son : le compte à rebours reste à l'écran.
-  }
-}
-
 /** Le coureur qui était sur le tapis à cet instant. */
 function runnerAt(R: TeamRace, at: number): Id | null {
   return [...R.stints].reverse().find((x) => x.startAt <= at)?.runnerId ?? R.currentRunnerId;
-}
-
-/** Bip et vibration. Le son ne part que si l'arbitre a déjà touché l'écran, ce qui est toujours le cas en course. */
-function ring(): void {
-  try {
-    navigator.vibrate?.([200, 100, 200, 100, 400]);
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    for (const [i, f] of [880, 1175, 880].entries()) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = f;
-      g.gain.value = 0.25;
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + i * 0.22);
-      o.stop(ctx.currentTime + i * 0.22 + 0.18);
-    }
-    setTimeout(() => void ctx.close(), 1500);
-  } catch {
-    // Pas de son sur cet appareil : le bandeau reste affiché.
-  }
 }
 
 type Purpose = 'switch' | 'first' | 'update' | 'final' | 'reset' | 'call';
@@ -151,7 +112,7 @@ function useRefereeData() {
     let timer: ReturnType<typeof setTimeout>;
 
     const send = async (batch: NewAction[]): Promise<SendResult> => {
-      const res = await fetch('/api/referee', {
+      const res = await fetchT('/api/referee', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epoch: epoch.current ?? 0, actions: batch }),
       });
       if (res.ok) return { state: 'ok' };
@@ -167,7 +128,7 @@ function useRefereeData() {
 
     const loadAll = async (): Promise<boolean> => {
       const sentAt = Date.now();
-      const res = await fetch('/api/referee', { cache: 'no-store' });
+      const res = await fetchT('/api/referee', { cache: 'no-store' });
       if (res.status === 401) {
         setLink('auth');
         return false;
@@ -214,7 +175,7 @@ function useRefereeData() {
         if (state === 'ok') {
           void proofs
             .flush(async (p) => {
-              const res = await fetch('/api/referee/proof', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+              const res = await fetchT('/api/referee/proof', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }, 30_000);
               if (res.ok || res.status === 400 || res.status === 403 || res.status === 413) return 'ok';
               // Le serveur ne connaît pas ce relevé et il n'attend plus dans la file : il a été refusé ou la course vidée.
               if (res.status === 409 && !q.pending().some((a) => a.id === p.actionId)) return 'drop';
@@ -227,7 +188,7 @@ function useRefereeData() {
           setLink('offline');
         } else {
           const sentAt = Date.now();
-          const res = await fetch(version.current === null ? '/api/state?v=0' : `/api/state?v=${version.current}`, { cache: 'no-store' });
+          const res = await fetchT(version.current === null ? '/api/state?v=0' : `/api/state?v=${version.current}`, { cache: 'no-store' });
           if (!res.ok) throw new Error(String(res.status));
           const body = (await res.json()) as { v: number; serverNow: number };
           if (!isCachedResponse(res.headers)) clock.sync(body.serverNow, sentAt, Date.now());
@@ -287,9 +248,36 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [undo, setUndo] = useState<{ id: Id; until: number; text?: string } | null>(null);
   // Relevé qui attend sa photo justificative, et relevés déjà photographiés depuis ce téléphone.
-  const [proofFor, setProofFor] = useState<Id | null>(null);
+  const [proofFor, setProofForState] = useState<Id | null>(null);
+  // La photo demandée survit à un rechargement de la page : elle est gardée sur le téléphone jusqu'à son envoi.
+  const setProofFor = useCallback((next: Id | null | ((cur: Id | null) => Id | null)) => {
+    setProofForState((cur) => {
+      const v = typeof next === 'function' ? next(cur) : next;
+      try {
+        if (v) localStorage.setItem(PROOF_KEY, v);
+        else localStorage.removeItem(PROOF_KEY);
+      } catch {
+        // Stockage indisponible : la demande reste en mémoire.
+      }
+      return v;
+    });
+  }, []);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(PROOF_KEY);
+      if (saved) setProofForState(saved);
+    } catch {
+      // Rien à reprendre.
+    }
+  }, []);
   const [proofState, setProofState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
-  const rung = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  // Deux sonneries indépendantes (appel en retard, relance de l'organisateur) : chacune garde sa propre mémoire,
+  // sinon elles s'effacent l'une l'autre et le téléphone sonne sans arrêt.
+  const rungLate = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const rungNudge = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+
+  useEffect(() => armSound(), []);
+  const [soundOk, setSoundOk] = useState(false);
 
   // L'écran reste allumé tant que la page est visible : un téléphone en veille ne sonne pas.
   useEffect(() => {
@@ -375,7 +363,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
 
   const openCallRef = useRef<((p: TeamCall) => void) | null>(null);
   openCallRef.current = (p: TeamCall) => {
-    if (sheet && (sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before')) return;
+    if (sheet && (sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before' || sheet.step === 'editDam' || sheet.step === 'editTime')) return;
     openCall(p);
   };
   const ticked = useRef('');
@@ -408,8 +396,8 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     // En retard : ça sonne de nouveau régulièrement, jusqu'au chiffre.
     if (cp?.phase !== 'late') return;
     const key = `late:${cp.call.at}`;
-    if (rung.current.key === key && Date.now() - rung.current.at < RING_EVERY_MS) return;
-    rung.current = { key, at: Date.now() };
+    if (rungLate.current.key === key && Date.now() - rungLate.current.at < RING_EVERY_MS) return;
+    rungLate.current = { key, at: Date.now() };
     ring();
   }, [cp]);
 
@@ -417,8 +405,8 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     // Seul un arbitre de tapis est sonné : l'organisateur, lui, voit les six tapis dans son tableau.
     if (!data?.me || calls.length === 0) return;
     const key = calls.map((c) => `${c.teamId}:${c.kind}:${c.at}`).join('|');
-    if (rung.current.key === key && Date.now() - rung.current.at < RING_EVERY_MS) return;
-    rung.current = { key, at: Date.now() };
+    if (rungNudge.current.key === key && Date.now() - rungNudge.current.at < RING_EVERY_MS) return;
+    rungNudge.current = { key, at: Date.now() };
     ring();
   }, [calls, data?.me, now]);
 
@@ -535,7 +523,18 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             {pending.length > 0 ? T.pending(pending.length) : link === 'online' ? T.online : ''}
           </span>
           {proofsLeft > 0 && <span className="chip">{T.proofsLeft(proofsLeft)}</span>}
-          <form action={logout}><button className="btn-link">{fr.common.logout}</button></form>
+          <button
+            className={soundOk ? 'btn-link' : 'btn btn-ghost ref-sound'}
+            onClick={() => {
+              ring();
+              setTimeout(() => setSoundOk(soundReady()), 300);
+            }}
+          >
+            {soundOk ? T.soundAgain : T.soundTest}
+          </button>
+          <button className="btn-link" onClick={() => ask(T.logoutAsk, T.logoutText, fr.common.logout, () => void logout())}>
+            {fr.common.logout}
+          </button>
         </div>
       </header>
 
@@ -666,7 +665,14 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       )}
 
       {sheet && (
-        <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && setSheet(null)}>
+        <div
+          className="sheet-back"
+          onClick={(e) => {
+            // Un toucher à côté ne jette jamais un chiffre en cours de saisie : seul « Annuler » ferme ces fenêtres.
+            const typing = sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before' || sheet.step === 'editDam' || sheet.step === 'editTime' || sheet.step === 'ask';
+            if (!typing && e.target === e.currentTarget) setSheet(null);
+          }}
+        >
           <section className="sheet" role="dialog" aria-modal>
             {sheet.step === 'runner' && (
               <>

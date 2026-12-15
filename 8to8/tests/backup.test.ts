@@ -14,6 +14,14 @@ const ORIGIN = 'https://8to8.example';
 const A = (b: ReturnType<typeof buildBackup>) => b.teams.find((t) => t.id === 'A')!;
 
 describe('buildBackup', () => {
+  it('désamorce un nom qui commence comme une formule', () => {
+    const d = data([]);
+    d.teams = [{ ...team('A', 0), name: '=IMPORTXML("http://x")' }, team('B', 1)];
+    const b = buildBackup(d, T0 - 10 * MIN, ORIGIN);
+    expect(A(b).name).toBe('\'=IMPORTXML("http://x")');
+    expect(A(b).color).toBe(team('A', 0).color);
+  });
+
   it('49 lignes de tours par équipe, vides avant le départ', () => {
     const b = buildBackup(data([]), T0 - 10 * MIN, ORIGIN);
     expect(b.status).toBe('before');

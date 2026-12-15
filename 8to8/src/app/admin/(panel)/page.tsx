@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { getStore } from '@/core/store';
@@ -7,6 +8,8 @@ import { TeamForm } from '../TeamForm';
 const T = fr.admin.teams;
 
 export default async function Teams({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const { teams, runners, settings } = await getStore().load();
   const list = [...teams].sort((a, b) => a.sort - b.sort);

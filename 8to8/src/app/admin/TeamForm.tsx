@@ -3,6 +3,7 @@ import type { Team } from '@/core/types';
 import { saveTeam } from './actions';
 import { TEAM_COLORS } from './colors';
 import { ImageField } from './ImageField';
+import { SubmitButton } from './Tools';
 
 const T = fr.admin.teams;
 
@@ -40,7 +41,7 @@ export function TeamForm({ team, nextTreadmill, usedColors }: { team?: Team; nex
         <ImageField name="logo" currentId={team?.logoId ?? null} mode="logo" label={T.logo} />
       </div>
       <div className="form-foot f-wide">
-        <button className="b b-main">{team ? fr.common.save : T.add}</button>
+        <SubmitButton className="b b-main">{team ? fr.common.save : T.add}</SubmitButton>
       </div>
     </form>
   );

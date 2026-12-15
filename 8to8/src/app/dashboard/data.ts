@@ -7,6 +7,7 @@ import { computeRace } from '@/core/race';
 import { currentRound, roundRows } from '@/core/rounds';
 import { balanceFlags, balanceRows, hourly, ranking, runnerStats } from '@/core/stats';
 import { requireRole } from '@/core/session';
+import { loadForRequest } from '@/core/load';
 import { getStore } from '@/core/store';
 
 /** Tout ce que montrent le tableau de bord, les résultats et les exports, calculé d'un seul coup. */
@@ -16,8 +17,9 @@ export async function loadDashboard() {
   const store = getStore();
   const now = Date.now();
   // Le filet de sécurité tourne aussi quand seul le tableau de bord est ouvert.
-  await runAutoPublish(store, now);
-  const data = await store.load();
+  const wrote = await runAutoPublish(store, now);
+  // Une seule lecture par page, partagée avec l'en-tête, sauf si une publication vient d'être écrite.
+  const data = wrote ? await store.load() : await loadForRequest();
   const race = computeRace(data.settings, data.teams, data.actions, now);
   const published = computeRace(data.settings, data.teams, publishedActions(data.actions), now, publishTimes(data.actions));
   const k = currentRound(data.settings, now);

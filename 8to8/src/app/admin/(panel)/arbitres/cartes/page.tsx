@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 import { fr } from '@/core/fr';
@@ -11,6 +12,8 @@ import './cards.css';
 const C = fr.admin.referees.cards;
 
 export default async function Cards({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const q = await searchParams;
   const raw = (await cookies()).get('e8_cards')?.value ?? '';
   const codes = new Map(raw.split(',').map((p) => p.split(':')).filter((p) => p.length === 2 && /^\d{6}$/.test(p[1])) as [string, string][]);

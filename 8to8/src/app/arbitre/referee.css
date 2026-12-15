@@ -391,3 +391,6 @@
 .keypad-wrap[data-phase='now'] .keypad-display { outline: 3px solid var(--accent, #ffe600); animation: ref-pulse 1s ease-in-out infinite; }
 @keyframes ref-pulse { 50% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .keypad-wrap[data-phase='now'] .keypad-display { animation: none; } }
+
+/* Tant que le son n'a pas été testé, le bouton se voit : un téléphone muet ne prévient pas l'arbitre. */
+.ref-sound { border-color: #ffe600; color: #ffe600; font-weight: 700; }

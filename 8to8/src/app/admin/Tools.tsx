@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useFormStatus } from 'react-dom';
 
 async function writeClipboard(text: string): Promise<boolean> {
   try {
@@ -72,11 +73,22 @@ export function RefreshButton({ label }: { label: string }) {
   );
 }
 
-/** Bouton d'envoi d'un formulaire qui demande confirmation avant. */
+/** Bouton d'envoi d'un formulaire qui demande confirmation avant, et ne part qu'une fois. */
 export function ConfirmSubmit({ label, question, className = 'b b-text' }: { label: string; question: string; className?: string }) {
+  const { pending } = useFormStatus();
   return (
-    <button className={className} onClick={(e) => { if (!window.confirm(question)) e.preventDefault(); }}>
-      {label}
+    <button className={className} disabled={pending} aria-busy={pending} onClick={(e) => { if (!window.confirm(question)) e.preventDefault(); }}>
+      {pending ? '…' : label}
+    </button>
+  );
+}
+
+/** Bouton d'envoi qui se grise pendant l'enregistrement : un double clic ne crée pas deux fois la même chose. */
+export function SubmitButton({ children, className = 'b b-primary', name, value }: { children: React.ReactNode; className?: string; name?: string; value?: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button className={className} disabled={pending} aria-busy={pending} name={name} value={value}>
+      {pending ? '…' : children}
     </button>
   );
 }

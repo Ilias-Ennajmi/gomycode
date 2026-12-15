@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fr } from '@/core/fr';
@@ -8,6 +9,7 @@ import { deleteRunner, deleteTeam, moveRunner, saveRunner } from '../../../actio
 import { Flash, type FlashParams } from '../../../Flash';
 import { ImageField } from '../../../ImageField';
 import { TeamForm } from '../../../TeamForm';
+import { ConfirmSubmit, SubmitButton } from '../../../Tools';
 
 const T = fr.admin.teams;
 
@@ -27,12 +29,14 @@ function RunnerForm({ teamId, runner }: { teamId: string; runner?: Runner }) {
         </select>
       </label>
       <div className="f-wide"><ImageField name="photo" currentId={runner?.photoId ?? null} mode="photo" label={T.photo} /></div>
-      <div className="form-foot f-wide"><button className="b b-main">{runner ? fr.common.save : T.addRunner}</button></div>
+      <div className="form-foot f-wide"><SubmitButton className="b b-main">{runner ? fr.common.save : T.addRunner}</SubmitButton></div>
     </form>
   );
 }
 
 export default async function TeamPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const { id } = await params;
   const flash = await searchParams;
   const { teams, runners, settings } = await getStore().load();
@@ -75,7 +79,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
               </form>
               <form action={deleteRunner}>
                 <input type="hidden" name="teamId" value={id} /><input type="hidden" name="id" value={r.id} />
-                <button className="b b-text">{T.deleteRunner}</button>
+                <ConfirmSubmit label={T.deleteRunner} question={fr.common.deleteAsk(`${r.firstName} ${r.lastName}`)} />
               </form>
             </div>
           </li>
@@ -93,7 +97,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       <form action={deleteTeam} className="danger-zone">
         <input type="hidden" name="id" value={id} />
         <p className="muted">{T.deleteNote}</p>
-        <button className="b b-danger">{T.deleteTeam}</button>
+        <ConfirmSubmit label={T.deleteTeam} question={fr.common.deleteAsk(team.name)} className="b b-danger" />
       </form>
     </>
   );

@@ -1,3 +1,4 @@
+import { AdjustSubmit } from './AdjustSubmit';
 import { fr } from '@/core/fr';
 import { formatDuration, formatHm, formatKm, formatPace } from '@/core/km';
 import { Flash, type FlashParams } from '../admin/Flash';
@@ -96,7 +97,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
         </label>
         <label className="f">{D.adjustKm}<input name="km" required inputMode="text" /></label>
         <label className="f f-wide">{D.adjustReason}<input name="reason" required maxLength={200} /></label>
-        <div className="form-foot f-wide"><button className="b b-main">{D.adjustAdd}</button></div>
+        <div className="form-foot f-wide"><AdjustSubmit /></div>
       </form>
     </>
   );

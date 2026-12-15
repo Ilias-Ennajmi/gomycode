@@ -209,7 +209,10 @@
   box-shadow: 0 0 0 8px rgb(255 230 0 / 0.22);
 }
 
-.stale-dot { position: absolute; right: 18px; bottom: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--alert); opacity: 0.8; }
+.stale-banner { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); margin: 0; padding: 14px 34px; border-radius: 999px; background: var(--alert); color: #fff; font-size: 30px; font-weight: 800; letter-spacing: .5px; z-index: 50; animation: stale-pulse 1.6s ease-in-out infinite; }
+.ecran[data-stale='true'] .stage-main { opacity: .45; filter: grayscale(.6); transition: opacity .4s, filter .4s; }
+.stage-boot { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 48px; font-weight: 800; color: rgba(255,255,255,.75); }
+@keyframes stale-pulse { 50% { opacity: .7; } }
 
 @media (prefers-reduced-motion: reduce) {
   .lane, .lane-bar, .ruler-fill { transition: none; }

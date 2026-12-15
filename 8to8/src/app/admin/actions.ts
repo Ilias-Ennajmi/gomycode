@@ -111,12 +111,13 @@ export async function saveSettings(form: FormData) {
   });
   if ('error' in patch) back('/admin/reglages', 'err', patch.error);
   // Pendant une répétition les horaires affichés sont fictifs : on ne les enregistre pas comme les vrais.
-  if ((await getStore().load()).settings.rehearsal) {
+  const rehearsal = (await getStore().load()).settings.rehearsal;
+  if (rehearsal) {
     delete patch.startAt;
     delete patch.endAt;
   }
   await getStore().saveSettings(patch);
-  back('/admin/reglages', 'ok', E.saved);
+  back('/admin/reglages', 'ok', rehearsal ? E.savedNoTimes : E.saved);
 }
 
 export async function saveBrand(form: FormData) {

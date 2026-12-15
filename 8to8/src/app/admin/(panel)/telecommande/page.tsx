@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import { fr } from '@/core/fr';
 import { Flash, type FlashParams } from '../../Flash';
 import { computeRace } from '@/core/race';
@@ -11,6 +12,8 @@ const Back = () => <input type="hidden" name="back" value="remote" />;
 
 /** La régie de l'écran, pensée pour un téléphone tenu d'une main : de gros boutons, rien à saisir sauf une annonce. */
 export default async function Telecommande({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const data = await getStore().load();
   const s = data.settings.screen;

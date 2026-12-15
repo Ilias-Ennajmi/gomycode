@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { fr } from '@/core/fr';
@@ -7,7 +8,7 @@ import { openSecret } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Referee, Team } from '@/core/types';
 import { Flash, type FlashParams } from '../../Flash';
-import { ConfirmSubmit, CopyButton } from '../../Tools';
+import { ConfirmSubmit, CopyButton, SubmitButton } from '../../Tools';
 import { createReferee, deleteReferee, regenerateCode, setRefereeActive, updateReferee } from './actions';
 import '../jour-j/jourj.css';
 
@@ -16,6 +17,8 @@ const H = fr.hub;
 
 /** La gestion des arbitres : par tapis, chaque arbitre avec son code, son QR code et son message WhatsApp. */
 export default async function Arbitres({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const { teams, referees, actions } = await getStore().load();
   const list = teams.filter((t) => !t.archived).sort((a, b) => a.treadmill - b.treadmill);
@@ -48,14 +51,14 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
             <small className="muted">{A.extraNote}</small>
           </fieldset>
         )}
-        <button className="b b-main">{fr.common.save}</button>
+        <SubmitButton className="b b-main">{fr.common.save}</SubmitButton>
       </form>
       <div className="ref-tools">
         <form action={setRefereeActive}>
           <input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.active ? '0' : '1'} />
           <button className="b b-text">{r.active ? A.deactivate : A.activate}</button>
         </form>
-        {!used.has(r.id) && <form action={deleteReferee}><input type="hidden" name="id" value={r.id} /><button className="b b-text b-danger-text">{fr.common.delete}</button></form>}
+        {!used.has(r.id) && <form action={deleteReferee}><input type="hidden" name="id" value={r.id} /><ConfirmSubmit label={fr.common.delete} question={fr.common.deleteAsk(r.name)} className="b b-text b-danger-text" /></form>}
       </div>
     </div>
   );
@@ -112,7 +115,7 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
             <form action={createReferee} className="ref-edit ref-new">
               <input type="hidden" name="teamId" value={t.id} />
               <label className="f">{A.newName}<input name="name" maxLength={40} required placeholder={A.placeholder} /></label>
-              <button className="b b-main">{A.add}</button>
+              <SubmitButton className="b b-main">{A.add}</SubmitButton>
             </form>
           </section>
         );
@@ -130,7 +133,7 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
                     <input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value="1" />
                     <button className="b b-text">{A.activate}</button>
                   </form>
-                  {!used.has(r.id) && <form action={deleteReferee}><input type="hidden" name="id" value={r.id} /><button className="b b-text b-danger-text">{fr.common.delete}</button></form>}
+                  {!used.has(r.id) && <form action={deleteReferee}><input type="hidden" name="id" value={r.id} /><ConfirmSubmit label={fr.common.delete} question={fr.common.deleteAsk(r.name)} className="b b-text b-danger-text" /></form>}
                 </div>
               </div>
             ))}

@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { AutoRefresh } from '@/app/dashboard/AutoRefresh';
@@ -10,7 +11,7 @@ import { getStore } from '@/core/store';
 import { formatClock, formatLongDate } from '@/core/time';
 import { Flash, type FlashParams } from '../../Flash';
 import { rememberPassword } from './actions';
-import { CopyButton, QrToggle, RefreshButton, Secret } from '../../Tools';
+import { CopyButton, QrToggle, RefreshButton, Secret, SubmitButton } from '../../Tools';
 import './jourj.css';
 
 const H = fr.hub;
@@ -25,6 +26,8 @@ const LINKS = [
 
 /** Le poste de pilotage du jour J : liens, mot de passe, codes et QR des arbitres, sur une seule page. */
 export default async function JourJ({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const data = await getStore().load();
   const { settings: s } = data;
@@ -108,7 +111,7 @@ export default async function JourJ({ searchParams }: { searchParams: FlashParam
           <form action={rememberPassword} className="form">
             <p className="f-wide">{s.vault?.admin ? H.passwordLost : H.passwordMissing}</p>
             <label className="f">{H.passwordLabel}<input name="password" type="password" autoComplete="current-password" required /></label>
-            <button className="b b-main">{H.passwordSave}</button>
+            <SubmitButton className="b b-main">{H.passwordSave}</SubmitButton>
           </form>
         )}
       </section>

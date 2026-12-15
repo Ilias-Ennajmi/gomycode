@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchT } from '@/client/net';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -16,7 +17,7 @@ export function AutoRefresh({ ms, every = 60_000 }: { ms: number; every?: number
     const t = setInterval(async () => {
       if (document.visibilityState !== 'visible') return;
       try {
-        const res = await fetch(`/api/state?v=${version ?? 0}`, { cache: 'no-store' });
+        const res = await fetchT(`/api/state?v=${version ?? 0}`, { cache: 'no-store' });
         const body = (await res.json()) as { v: number };
         const changed = version !== null && body.v !== version;
         version = body.v;

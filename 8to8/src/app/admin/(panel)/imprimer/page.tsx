@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { getStore } from '@/core/store';
@@ -7,6 +8,8 @@ const EXPORTS = ['teams', 'runners', 'stints', 'readings'] as const;
 
 /** Tous les documents papier et les fichiers, au même endroit. */
 export default async function Imprimer() {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const { teams } = await getStore().load();
   const active = teams.filter((t) => !t.archived).sort((a, b) => a.treadmill - b.treadmill);
 

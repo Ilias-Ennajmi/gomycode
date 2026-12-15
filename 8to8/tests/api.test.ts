@@ -59,6 +59,18 @@ describe('envoi des actions', () => {
     expect(await count()).toBe(0);
   });
 
+  it('relevé antidaté de plus de six heures avant le départ : 400, rien de stocké', async () => {
+    const r = await postActions(store, REF, { actions: [read('action-old1', { at: T0 - 7 * 3_600_000 })] }, NOW);
+    expect(r.status).toBe(400);
+    expect(await count()).toBe(0);
+  });
+
+  it('correction vers une heure absurde : 400', async () => {
+    await postActions(store, REF, { actions: [read('action-0001')] }, NOW);
+    const r = await postActions(store, REF, { actions: [{ id: 'action-edit1', at: NOW, kind: 'edit', target: 'action-0001', newAt: 1 }] }, NOW);
+    expect(r.status).toBe(400);
+  });
+
   it('corps illisible : 400', async () => {
     for (const body of [null, {}, { actions: 'x' }, { actions: [null] }]) {
       expect((await postActions(store, REF, body, NOW)).status).toBe(400);

@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { clock, isCachedResponse } from './clock';
+import { fetchT } from './net';
+
+/** Sans nouvelles du serveur depuis ce délai, l'affichage se signale comme figé. */
+export const STALE_MS = 10_000;
 
 type Versioned = { v: number; serverNow: number };
 
@@ -12,7 +16,7 @@ type Versioned = { v: number; serverNow: number };
 export function usePoll<T extends Versioned>(url: string, ms: number, fullEvery = 10): { data: T | null; stale: boolean } {
   const [data, setData] = useState<T | null>(null);
   const [stale, setStale] = useState(false);
-  const ref = useRef<{ v: number | null; n: number; lastOk: number }>({ v: null, n: 0, lastOk: 0 });
+  const ref = useRef<{ v: number | null; n: number; lastOk: number }>({ v: null, n: 0, lastOk: Date.now() });
 
   useEffect(() => {
     let alive = true;
@@ -23,7 +27,7 @@ export function usePoll<T extends Versioned>(url: string, ms: number, fullEvery 
       const full = r.v === null || r.n % fullEvery === 0;
       const sentAt = Date.now();
       try {
-        const res = await fetch(full ? url : `${url}?v=${r.v}`, { cache: 'no-store' });
+        const res = await fetchT(full ? url : `${url}?v=${r.v}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as T | Versioned;
         const receivedAt = Date.now();
@@ -36,14 +40,19 @@ export function usePoll<T extends Versioned>(url: string, ms: number, fullEvery 
         }
         setStale(false);
       } catch {
-        if (alive && Date.now() - r.lastOk > 30_000) setStale(true);
+        if (alive && Date.now() - r.lastOk > STALE_MS) setStale(true);
       }
       if (alive) timer = setTimeout(tick, ms);
     };
     void tick();
+    // Une requête qui ne revient jamais ne passe pas par l'erreur : on surveille aussi l'âge de la dernière réponse.
+    const watch = setInterval(() => {
+      if (alive && Date.now() - ref.current.lastOk > STALE_MS) setStale(true);
+    }, 2000);
     return () => {
       alive = false;
       clearTimeout(timer);
+      clearInterval(watch);
     };
   }, [url, ms, fullEvery]);
 

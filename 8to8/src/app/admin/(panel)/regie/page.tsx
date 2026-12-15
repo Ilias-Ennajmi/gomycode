@@ -1,14 +1,18 @@
+import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { Flash, type FlashParams } from '../../Flash';
 import { computeRace } from '@/core/race';
 import { getStore } from '@/core/store';
 import { backToLive, clearBanner, forceMedia, forceWidget, saveRotation, sendBanner, startPodium, stopPodium } from './actions';
+import { SubmitButton } from '../../Tools';
 
 const R = fr.regie;
 const W = fr.screen.w;
 
 export default async function Regie({ searchParams }: { searchParams: FlashParams }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const flash = await searchParams;
   const data = await getStore().load();
   const s = data.settings.screen;
@@ -27,7 +31,7 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
       {s.forced && (
         <form action={backToLive} className="flash" data-tone="warn">
           {R.forced} : <strong>{s.forced.kind === 'widget' ? W[s.forced.key] : (media.find((m) => m.id === (s.forced as { id: string }).id)?.title || fr.admin.nav.media)}</strong>{' '}
-          <button className="b b-main">{R.live}</button>
+          <SubmitButton className="b b-main">{R.live}</SubmitButton>
         </form>
       )}
 
@@ -42,7 +46,7 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
             </li>
           ))}
         </ul>
-        <form id="rotation" action={saveRotation} className="form-foot"><button className="b b-main">{fr.common.save}</button></form>
+        <form id="rotation" action={saveRotation} className="form-foot"><SubmitButton className="b b-main">{fr.common.save}</SubmitButton></form>
       </div>
 
       <h2>{fr.admin.nav.media}</h2>
@@ -61,12 +65,12 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
 
       <h2>{R.banner}</h2>
       {bannerOn && (
-        <form action={clearBanner} className="flash" data-tone="warn">{R.bannerCurrent} <strong>{s.banner?.text}</strong> <button className="b b-main">{R.bannerClear}</button></form>
+        <form action={clearBanner} className="flash" data-tone="warn">{R.bannerCurrent} <strong>{s.banner?.text}</strong> <SubmitButton className="b b-main">{R.bannerClear}</SubmitButton></form>
       )}
       <form action={sendBanner} className="card form">
         <label className="f f-wide">{R.bannerText}<input name="text" maxLength={80} required /></label>
         <label className="f">{R.bannerMinutes}<input name="minutes" defaultValue={2} inputMode="numeric" /></label>
-        <div className="form-foot"><button className="b b-main">{R.bannerSend}</button></div>
+        <div className="form-foot"><SubmitButton className="b b-main">{R.bannerSend}</SubmitButton></div>
       </form>
 
       <h2>{R.podium}</h2>

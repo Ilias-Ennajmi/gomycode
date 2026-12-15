@@ -1,3 +1,4 @@
+import { requireRole } from '@/core/session';
 import { covers } from '@/core/referees';
 import Link from 'next/link';
 import { PrintButton } from '@/app/admin/PrintButton';
@@ -11,6 +12,8 @@ const P = fr.paper;
 const RELAY_ROWS = 9;
 
 export default async function PaperSheets({ searchParams }: { searchParams: Promise<{ equipe?: string }> }) {
+  // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
+  await requireRole('admin');
   const { equipe } = await searchParams;
   const { teams, runners, referees, settings } = await getStore().load();
   // Pendant une répétition, la feuille garde les vrais horaires de la course.

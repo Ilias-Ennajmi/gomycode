@@ -2,6 +2,7 @@ import { fr } from '@/core/fr';
 import { MANUAL_CALL_DELAY_MS, callsBetween } from '@/core/rounds';
 import { formatClock } from '@/core/time';
 import type { Settings } from '@/core/types';
+import { ConfirmSubmit, SubmitButton } from '../admin/Tools';
 import { callNow, setCallEvery } from './actions';
 
 const C = fr.dash.call;
@@ -30,12 +31,14 @@ export function CallPanel({ settings, started, now, back }: { settings: Settings
             </select>{' '}
             {C.everyUnit}
           </label>
-          <button className="b b-line">{C.everySave}</button>
+          <SubmitButton className="b b-line">{C.everySave}</SubmitButton>
         </form>
         <form action={callNow} className="call-now">
           <input type="hidden" name="back" value={back} />
           <label className="f">{C.text}<input name="text" maxLength={140} placeholder={C.textHint} /></label>
-          <button className="b b-main" disabled={!started || now + MANUAL_CALL_DELAY_MS >= settings.endAt}>📣 {C.now}</button>
+          {!started || now + MANUAL_CALL_DELAY_MS >= settings.endAt
+            ? <button className="b b-main" disabled>📣 {C.now}</button>
+            : <ConfirmSubmit label={`📣 ${C.now}`} question={C.nowAsk} className="b b-main" />}
           <small className="muted">{C.nowNote}</small>
         </form>
       </div>
