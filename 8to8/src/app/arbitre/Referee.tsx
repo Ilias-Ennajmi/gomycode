@@ -458,6 +458,14 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
     setSheet(null);
   };
 
+  /** Premier coureur : on choisit seulement le nom. Le tapis part de 0,00 km (corrigeable dans l'historique). */
+  const startWith = (teamId: Id, runnerId: Id) => {
+    const id = act({ kind: 'reading', teamId, runnerId, dam: 0 });
+    if (next[teamId] === runnerId) plan(teamId, null);
+    setUndo({ id, until: Date.now() + UNDO_MS, text: `${T.switchedTo} ${name(runner(runnerId))}` });
+    setSheet(null);
+  };
+
   const takeProof = async (file: File | undefined) => {
     if (!file || !proofFor) return;
     setProofState('busy');
@@ -694,7 +702,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                     const hint = hints(sheet.teamId)?.get(r.id);
                     const isCurrent = r.id === race.teams[sheet.teamId].currentRunnerId;
                     return (
-                      <button key={r.id} className="runner-pick" data-suggested={hint?.suggested || undefined} disabled={isCurrent} onClick={() => (sheet.purpose === 'switch' ? record({ kind: 'switch', teamId: sheet.teamId, runnerId: r.id }) : setSheet({ step: 'keypad', teamId: sheet.teamId, runnerId: r.id, purpose: sheet.purpose }))}>
+                      <button key={r.id} className="runner-pick" data-suggested={hint?.suggested || undefined} disabled={isCurrent} onClick={() => (sheet.purpose === 'switch' ? record({ kind: 'switch', teamId: sheet.teamId, runnerId: r.id }) : startWith(sheet.teamId, r.id))}>
                         <Avatar photoId={r.photoId} firstName={r.firstName} lastName={r.lastName} color={teamColor(teams, sheet.teamId)} size={72} />
                         <strong>{r.firstName}</strong>
                         <span>{r.lastName}</span>
