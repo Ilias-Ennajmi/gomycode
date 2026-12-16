@@ -60,6 +60,8 @@ type Sheet =
   | { step: 'editRunner'; teamId: Id; target: Id }
   | { step: 'editTime'; teamId: Id; target: Id; current: number }
   | { step: 'plan'; teamId: Id }
+  /** Passer le relais : d'abord « êtes-vous sûr ? », puis le QR code que le remplaçant scanne. */
+  | { step: 'handover'; teamId: Id; confirmed: boolean }
   | { step: 'ask'; title: string; text: string; yes: string; danger?: boolean; onYes: () => void };
 
 const uid = () =>
@@ -434,12 +436,32 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   useEffect(() => {
     if (deepLinked.current || !data || !race) return;
     deepLinked.current = true;
-    const want = new URLSearchParams(window.location.search).get('tapis');
+    const q = new URLSearchParams(window.location.search);
+    const want = q.get('tapis');
     if (want && teams.some((t) => t.id === want)) {
       setSelected(want);
       setSheet({ step: 'history', teamId: want });
     }
-  }, [data, race, teams]);
+    // QR code « Passer le relais » scanné : ce téléphone propose de prendre le tapis.
+    const take = q.get('prendre');
+    if (take && data.me) {
+      window.history.replaceState(null, '', '/arbitre');
+      const t = teams.find((x) => x.id === take);
+      if (!t || !myTeams.includes(take)) setScanErr(T.duty.notYours);
+      else if (holderOf(take) !== data.me.id) {
+        setSelected(take);
+        const holder = data.referees.find((r) => r.id === holderOf(take))?.name ?? null;
+        const meId = data.me.id;
+        setSheet({ step: 'ask', title: T.duty.askTitle(t.treadmill), text: T.duty.askText(holder), yes: T.duty.take, onYes: () => { act({ kind: 'duty', teamId: take, holderId: meId }); setSheet(null); } });
+      }
+    }
+  }, [data, race, teams, myTeams, holderOf, act]);
+  const [scanErr, setScanErr] = useState<string | null>(null);
+
+  // Le remplaçant a scanné : le relais est pris, le QR code se ferme tout seul.
+  useEffect(() => {
+    if (sheet?.step === 'handover' && data?.me && holderOf(sheet.teamId) !== data.me.id) setSheet(null);
+  }, [sheet, data, holderOf]);
 
   if (!data || !race) return <main className="ref ref-empty">{T.loading}</main>;
 
@@ -549,6 +571,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       </header>
 
       {isAdmin && <p className="ref-banner" data-tone="info">{T.adminIntro}</p>}
+      {scanErr && <p className="ref-banner" data-tone="bad">{scanErr} <button className="btn-link" onClick={() => setScanErr(null)}>{fr.common.close}</button></p>}
       {link === 'offline' && <p className="ref-banner" data-tone="warn">{T.offline}</p>}
       {link === 'auth' && (
         <p className="ref-banner" data-tone="bad">{T.authLost} <a href="/arbitre/login">{T.reconnect}</a></p>
@@ -569,7 +592,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       )}
       {me && race.status === 'before' && !locked && noBaseline.length === 0 && <p className="ref-banner" data-tone="info">{T.waitStart}</p>}
       {me && locked && <p className="ref-banner" data-tone="info">{T.lockedMine}</p>}
-      {me && cp && !(cp.phase === 'late' && dismissed.has(`late:${cp.teamId}:${cp.call.at}`)) && !(sheet?.step === 'keypad' && sheet.purpose === 'call' && sheet.teamId === cp.teamId) && (
+      {me && cp && sheet?.step !== 'handover' && !(cp.phase === 'late' && dismissed.has(`late:${cp.teamId}:${cp.call.at}`)) && !(sheet?.step === 'keypad' && sheet.purpose === 'call' && sheet.teamId === cp.teamId) && (
         <div className="ref-sync" data-phase={cp.phase} role="alert">
           <div>
             <span>{cp.phase === 'soon' ? T.sync.soonTitle(formatClock(cp.call.at)) : cp.phase === 'now' ? T.sync.nowTitle : T.sync.lateTitle}</span>
@@ -654,7 +677,9 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                 const cur = race.teams[team.id].currentRunnerId;
                 if (cur) setSheet({ step: 'keypad', teamId: team.id, runnerId: cur, purpose });
               }}
-              onPause={() => act({ kind: race.teams[team.id].paused ? 'resume' : 'pause', teamId: team.id })}
+              // Pause d'un tapis : l'organisateur seulement. Un arbitre passe le relais à son remplaçant.
+              onPause={isAdmin ? () => act({ kind: race.teams[team.id].paused ? 'resume' : 'pause', teamId: team.id }) : undefined}
+              onHandover={me && data.referees.some((r) => r.id !== me.id && r.active && (r.teamId === team.id || (r.extraTeamIds ?? []).includes(team.id))) ? () => setSheet({ step: 'handover', teamId: team.id, confirmed: false }) : undefined}
               onHistory={() => setSheet({ step: 'history', teamId: team.id })}
               planned={next[team.id] !== race.teams[team.id].currentRunnerId ? runnersOf(team.id).find((r) => r.id === next[team.id]) : undefined}
               onPlan={() => setSheet({ step: 'plan', teamId: team.id })}
@@ -688,7 +713,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
           className="sheet-back"
           onClick={(e) => {
             // Un toucher à côté ne jette jamais un chiffre en cours de saisie : seul « Annuler » ferme ces fenêtres.
-            const typing = sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before' || sheet.step === 'editDam' || sheet.step === 'editTime' || sheet.step === 'ask';
+            const typing = sheet.step === 'keypad' || sheet.step === 'confirm' || sheet.step === 'before' || sheet.step === 'editDam' || sheet.step === 'editTime' || sheet.step === 'ask' || sheet.step === 'handover';
             if (!typing && e.target === e.currentTarget) setSheet(null);
           }}
         >
@@ -882,6 +907,29 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               </>
             )}
 
+            {sheet.step === 'handover' && (() => {
+              const t = teams.find((x) => x.id === sheet.teamId);
+              const subs = data.referees.filter((r) => r.id !== me?.id && r.active && (r.teamId === sheet.teamId || (r.extraTeamIds ?? []).includes(sheet.teamId))).map((r) => r.name).join(', ');
+              return sheet.confirmed ? (
+                <>
+                  <SheetHead title={T.duty.qrTitle} sub={t ? `${fr.common.treadmill} ${t.treadmill} · ${t.name}` : undefined} onClose={() => setSheet(null)} />
+                  <img className="handover-qr" src={`/qr?relais=${encodeURIComponent(sheet.teamId)}`} alt={T.duty.qrTitle} width={260} height={260} />
+                  <p className="sheet-text">{T.duty.qrText(subs)}</p>
+                  <p className="sheet-text muted">{T.duty.qrWait}</p>
+                  <div className="sheet-actions"><button className="btn btn-ghost" onClick={() => setSheet(null)}>{fr.common.cancel}</button></div>
+                </>
+              ) : (
+                <>
+                  <SheetHead title={T.duty.handAsk(t?.treadmill ?? 0)} onClose={() => setSheet(null)} />
+                  <p className="sheet-text">{T.duty.handText(subs)}</p>
+                  <div className="sheet-actions">
+                    <button className="btn btn-ghost" onClick={() => setSheet(null)}>{fr.common.cancel}</button>
+                    <button className="btn btn-accent" onClick={() => setSheet({ ...sheet, confirmed: true })}>{T.duty.handYes}</button>
+                  </div>
+                </>
+              );
+            })()}
+
             {sheet.step === 'ask' && (
               <>
                 <SheetHead title={sheet.title} onClose={() => setSheet(null)} />
@@ -943,7 +991,7 @@ function Standby(p: { team: Team; R: TeamRace; current?: Runner; holder: string 
 
 function TeamPanel(p: {
   team: Team; R: TeamRace; current?: Runner; stint: number; hasRunners: boolean; locked: boolean; afterEnd: boolean; finalDone: boolean;
-  onSwitch: () => void; onUpdate: (purpose: 'update' | 'final') => void; onPause: () => void; onHistory: () => void;
+  onSwitch: () => void; onUpdate: (purpose: 'update' | 'final') => void; onPause?: () => void; onHandover?: () => void; onHistory: () => void;
   planned?: Runner; onPlan: () => void; onSwitchPlanned: (runnerId: Id) => void; lastBy: string | null;
   /** Temps avant que le coureur ait fait son minimum sur ce passage. 0 : il peut céder sa place. */
 }) {
@@ -1003,7 +1051,8 @@ function TeamPanel(p: {
           )}
           {!first && !p.afterEnd && p.planned && <CallNext runner={p.planned} team={team} />}
           {!first && !p.afterEnd && p.planned && <button className="btn btn-ghost" onClick={p.onSwitch}>{T.switchOther}</button>}
-          {!first && <button className="btn btn-ghost" onClick={p.onPause}>{R.paused ? T.resumeTeam : T.pauseTeam}</button>}
+          {!first && p.onPause && <button className="btn btn-ghost" onClick={p.onPause}>{R.paused ? T.resumeTeam : T.pauseTeam}</button>}
+          {p.onHandover && <button className="btn btn-ghost" onClick={p.onHandover}>⇄ {T.duty.hand}</button>}
           <button className="btn btn-ghost" onClick={p.onHistory}>{T.history}</button>
         </div>
       )}

@@ -119,10 +119,11 @@ function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: numbe
   if (a.kind === 'duty') {
     if (late || a.holderId !== ref.id) return null;
     teamId = a.teamId;
-  } else if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
+  } else if (a.kind === 'reading' || a.kind === 'switch') teamId = a.teamId;
+  // Pas de pause pour un arbitre : seul l'organisateur arrête un tapis.
   else if (a.kind === 'void' || a.kind === 'edit') {
     const t = targets.get(a.target);
-    if (t && (t.kind === 'reading' || t.kind === 'switch' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
+    if (t && (t.kind === 'reading' || t.kind === 'switch')) teamId = t.teamId;
   }
   if (teamId === undefined) return null;
   if (covers(ref, teamId)) return late ? { ...a, refereeId: ref.id, flag: 'reassigned' } : { ...a, refereeId: ref.id };

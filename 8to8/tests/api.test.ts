@@ -194,7 +194,8 @@ describe('un arbitre, un tapis', () => {
       expect(await refused(REF, a)).toMatchObject({ error: 'bad_action', reason: 'scope' });
     }
     expect(await count()).toBe(0);
-    expect((await postActions(store, REF, { actions: [{ ...start, id: 'action-paus', kind: 'pause', teamId: 'A' }] }, NOW)).status).toBe(200);
+    // Plus de pause pour un arbitre, même de son propre tapis : il passe le relais à son remplaçant.
+    expect((await postActions(store, REF, { actions: [{ ...start, id: 'action-paus', kind: 'pause', teamId: 'A' }] }, NOW)).status).toBe(400);
   });
 
   it('corrige les saisies de son binôme, jamais un ajustement de l’organisateur ni un autre tapis', async () => {
