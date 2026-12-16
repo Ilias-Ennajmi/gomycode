@@ -10,10 +10,10 @@ import { createQueue, type Queue, type SendResult } from '@/client/queue';
 import { useNow } from '@/client/usePoll';
 import { fr } from '@/core/fr';
 import { checkReading } from '@/core/guards';
-import { formatDuration, formatKm, formatMinSec, formatMinutes, parseKm } from '@/core/km';
+import { formatDuration, formatKm, formatMinutes, parseKm } from '@/core/km';
 import { computeRace, type EffectiveAction, type TeamRace } from '@/core/race';
 import { CALL_WINDOW_MS, callPhase, type CallPhase } from '@/core/rounds';
-import { minStintMs, pickHints, type PickHint } from '@/core/stats';
+import { pickHints, type PickHint } from '@/core/stats';
 import { phoneLinks } from '@/core/phone';
 import { formatClock, withClockTime } from '@/core/time';
 import type { Action, ActionPayload, Id, NewAction, RaceData, Runner, Team } from '@/core/types';
@@ -493,15 +493,6 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const ask = (title: string, text: string, yes: string, onYes: () => void, danger = false) =>
     setSheet({ step: 'ask', title, text, yes, danger, onYes: () => { onYes(); setSheet(null); } });
 
-  // Règle des 5 minutes : avant le minimum, changer de coureur demande une confirmation. Le relais compte quand même.
-  const minStint = minStintMs(data.settings);
-  const guardSwitch = (teamId: Id, go: () => void) => {
-    const R = race.teams[teamId];
-    const ran = R ? stintMs(R, race.startedAt, now, data.settings.endAt) : 0;
-    if (race.status !== 'running' || !R || R.paused || minStint <= 0 || ran >= minStint) return go();
-    setSheet({ step: 'ask', title: T.shortAsk, text: T.shortText(name(runner(R.currentRunnerId)), formatMinSec(ran), Math.ceil(minStint / 60_000)), yes: T.shortYes, danger: true, onYes: go });
-  };
-
   const remaining = data.settings.endAt - now;
   const clockLabel = race.startedAt === null ? T.startsIn : T.remaining;
   const clockValue = race.startedAt === null ? data.settings.startAt - now : remaining;
@@ -649,7 +640,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               hasRunners={runnersOf(team.id).length > 0} locked={locked} afterEnd={afterEnd} finalDone={finalDone(team)}
               onSwitch={() => race.teams[team.id].lastDam === null
                 ? setSheet({ step: 'runner', teamId: team.id, purpose: 'first' })
-                : guardSwitch(team.id, () => setSheet({ step: 'runner', teamId: team.id, purpose: 'switch' }))}
+                : setSheet({ step: 'runner', teamId: team.id, purpose: 'switch' })}
               onUpdate={(purpose) => {
                 const cur = race.teams[team.id].currentRunnerId;
                 if (cur) setSheet({ step: 'keypad', teamId: team.id, runnerId: cur, purpose });
@@ -658,8 +649,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               onHistory={() => setSheet({ step: 'history', teamId: team.id })}
               planned={next[team.id] !== race.teams[team.id].currentRunnerId ? runnersOf(team.id).find((r) => r.id === next[team.id]) : undefined}
               onPlan={() => setSheet({ step: 'plan', teamId: team.id })}
-              onSwitchPlanned={(runnerId) => guardSwitch(team.id, () => record({ kind: 'switch', teamId: team.id, runnerId }))}
-              minLeft={race.status === 'running' && !race.teams[team.id].paused ? Math.max(0, minStint - stintMs(race.teams[team.id], race.startedAt, now, data.settings.endAt)) : 0}
+              onSwitchPlanned={(runnerId) => record({ kind: 'switch', teamId: team.id, runnerId })}
               lastBy={refName(lastReading(team.id)?.refereeId)}
             />
           )}
@@ -926,7 +916,6 @@ function TeamPanel(p: {
   onSwitch: () => void; onUpdate: (purpose: 'update' | 'final') => void; onPause: () => void; onHistory: () => void;
   planned?: Runner; onPlan: () => void; onSwitchPlanned: (runnerId: Id) => void; lastBy: string | null;
   /** Temps avant que le coureur ait fait son minimum sur ce passage. 0 : il peut céder sa place. */
-  minLeft: number;
 }) {
   const { team, R, current } = p;
   const first = R.lastDam === null;
@@ -948,7 +937,6 @@ function TeamPanel(p: {
               <span>{R.paused ? T.teamPaused : T.onTreadmill}</span>
               <strong>{current.firstName} {current.lastName}</strong>
               <em className="num">{formatDuration(p.stint)}</em>
-              {p.minLeft > 0 && !p.afterEnd && <small className="panel-min num">{T.shortLeft(formatDuration(p.minLeft))}</small>}
             </div>
           </>
         ) : (

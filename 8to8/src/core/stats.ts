@@ -205,9 +205,9 @@ export function alertDelays(settings: Settings): { warnBeforeMs: number; notRunA
  * Temps minimum sur le tapis à chaque passage. Ramené à la durée de la course comme les alertes (au plus 1/48 :
  * 15 min sur 12 heures, donc 5 min inchangées), pour qu'un test court ne signale pas tous ses relais.
  */
-export function minStintMs(settings: Settings): number {
-  if (settings.balance.minStintMin <= 0) return 0;
-  return Math.min(settings.balance.minStintMin * 60_000, Math.floor(Math.max(0, settings.endAt - settings.startAt) / 48));
+export function minStintMs(_settings: Settings): number {
+  // Règle retirée avant la course (décision de l'organisateur) : plus de minimum par passage, plus d'alerte.
+  return 0;
 }
 
 export type ShortStint = { teamId: Id; runnerId: Id; startAt: number; endAt: number; runMs: number };

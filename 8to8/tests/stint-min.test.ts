@@ -3,7 +3,7 @@ import { alarmItems } from '@/core/alarms';
 import { withDefaults } from '@/core/defaults';
 import { computeRace } from '@/core/race';
 import { minStintMs, shortStints } from '@/core/stats';
-import { HOUR, MIN, T0, maker, runner, settings, team } from './helpers';
+import { MIN, T0, maker, runner, settings, team } from './helpers';
 
 const teams = [team('A')];
 const runners = [runner('r1', 'A', 0), runner('r2', 'A', 1), runner('r3', 'A', 2)];
@@ -22,37 +22,29 @@ function raceWith(switchAfterMin: number[], now: number) {
   return computeRace(settings, teams, actions, now);
 }
 
-describe('minimum par passage sur le tapis', () => {
-  it('vaut 5 min par défaut, et 5 min restent 5 min sur 12 heures', () => {
-    expect(withDefaults({}).balance.minStintMin).toBe(5);
-    expect(minStintMs(settings)).toBe(5 * MIN);
+describe('minimum par passage sur le tapis (règle retirée)', () => {
+  it('est désactivé, même si un ancien réglage valait 5 min', () => {
+    expect(withDefaults({}).balance.minStintMin).toBe(0);
+    expect(withDefaults({ balance: { ...settings.balance, minStintMin: 5 } }).balance.minStintMin).toBe(0);
+    expect(minStintMs({ ...settings, balance: { ...settings.balance, minStintMin: 5 } })).toBe(0);
   });
 
-  it('se ramène à la durée d’un test court, et 0 le désactive', () => {
-    expect(minStintMs({ ...settings, endAt: T0 + HOUR })).toBe(HOUR / 48);
-    expect(minStintMs({ ...settings, balance: { ...settings.balance, minStintMin: 0 } })).toBe(0);
-  });
-
-  it('signale un relais changé avant 5 min, pas les autres ni celui en cours', () => {
+  it('ne signale aucun relais court', () => {
     const race = raceWith([12, 3, 5], T0 + 21 * MIN);
-    const short = shortStints(settings, race);
-    expect(short).toHaveLength(1);
-    expect(short[0]).toMatchObject({ teamId: 'A', runnerId: 'r2', runMs: 3 * MIN });
+    expect(shortStints(settings, race)).toHaveLength(0);
   });
 
-  it('compte quand même la distance du relais court', () => {
+  it('compte la distance du relais court', () => {
     const race = raceWith([12, 3], T0 + 16 * MIN);
     expect(race.teams.A.totalDam).toBe(30);
     expect(race.teams.A.stints.find((s) => s.runnerId === 'r2')?.dam).toBe(6);
   });
 
-  it('apparaît dans les alertes de l’organisateur', () => {
+  it('n’apparaît pas dans les alertes de l’organisateur', () => {
     const now = T0 + 16 * MIN;
     const race = raceWith([12, 3], now);
-    const items = alarmItems(settings, race, teams, runners, [], [], now).filter((i) => i.kind === 'shortStint');
-    expect(items).toHaveLength(1);
-    expect(items[0].text).toContain('r2 Test');
-    expect(items[0].text).toContain('minimum 5 min');
+    const items = alarmItems({ ...settings, balance: { ...settings.balance, minStintMin: 5 } }, race, teams, runners, [], [], now);
+    expect(items.filter((i) => i.kind === 'shortStint')).toHaveLength(0);
   });
 });
 
