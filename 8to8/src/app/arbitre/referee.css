@@ -404,3 +404,6 @@
   .keypad-keys button { min-height: 52px; font-size: 28px; }
   .keypad-foot { position: sticky; bottom: 0; padding-top: 6px; background: inherit; }
 }
+/* « Ignorer » : écarte un bandeau d'appel en retard ou de relance, sans saisir. */
+.ref-dismiss { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 2px solid currentColor; background: transparent; color: inherit; font: 700 16px/1 var(--display, inherit); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.ref-dismiss:hover, .ref-dismiss:focus-visible { background: rgb(0 0 60 / .1); }

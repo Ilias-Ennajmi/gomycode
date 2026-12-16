@@ -27,6 +27,7 @@ const DEVICE_KEY = 'e8_device';
 const POLL_MS = 2000;
 const UNDO_MS = 30_000;
 const NEXT_KEY = 'e8_next';
+const DISMISS_KEY = 'e8_dismissed';
 const PROOF_KEY = 'e8_proof_for';
 /** Le rappel d'un tour ou d'une relance sonne à nouveau toutes les 45 secondes tant que rien n'est saisi. */
 const RING_EVERY_MS = 45_000;
@@ -273,6 +274,19 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   const [proofState, setProofState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
   // Deux sonneries indépendantes (appel en retard, relance de l'organisateur) : chacune garde sa propre mémoire,
   // sinon elles s'effacent l'une l'autre et le téléphone sonne sans arrêt.
+  // Bandeaux écartés par l'arbitre (« Ignorer ») : ils ne sonnent plus et ne reviennent qu'avec un nouvel appel ou une nouvelle relance.
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  useEffect(() => setDismissed(new Set(readJson<string[]>(DISMISS_KEY) ?? [])), []);
+  const dismiss = (key: string) =>
+    setDismissed((cur) => {
+      const next = new Set([...cur, key].slice(-50));
+      try {
+        localStorage.setItem(DISMISS_KEY, JSON.stringify([...next]));
+      } catch {
+        // Sans stockage, le bandeau reste écarté jusqu'au rechargement.
+      }
+      return next;
+    });
   const rungLate = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const rungNudge = useRef<{ key: string; at: number }>({ key: '', at: 0 });
 
@@ -334,8 +348,8 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       // Les tours passent désormais par l'appel synchronisé (compte à rebours, bip, clavier) : ici, les relances seulement.
       if (nudge) out.push({ teamId: t.id, kind: 'nudge', at: nudge.at, text: nudge.text });
     }
-    return out;
-  }, [data, race, now]);
+    return out.filter((c) => !dismissed.has(`nudge:${c.teamId}:${c.at}`));
+  }, [data, race, now, dismissed]);
 
   // Appel synchronisé, pour les tapis de l'arbitre : clavier ouvert quinze secondes avant le bip, puis dix secondes par tapis.
   const myTeams = useMemo(() => (data?.me ? (data.me.teamIds?.length ? data.me.teamIds : [data.me.teamId]) : []), [data]);
@@ -394,12 +408,12 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
 
   useEffect(() => {
     // En retard : ça sonne de nouveau régulièrement, jusqu'au chiffre.
-    if (cp?.phase !== 'late') return;
+    if (cp?.phase !== 'late' || dismissed.has(`late:${cp.teamId}:${cp.call.at}`)) return;
     const key = `late:${cp.call.at}`;
     if (rungLate.current.key === key && Date.now() - rungLate.current.at < RING_EVERY_MS) return;
     rungLate.current = { key, at: Date.now() };
     ring();
-  }, [cp]);
+  }, [cp, dismissed]);
 
   useEffect(() => {
     // Seul un arbitre de tapis est sonné : l'organisateur, lui, voit les six tapis dans son tableau.
@@ -508,27 +522,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
         {me && <div className="ref-me"><span>{T.refereeLabel}</span><strong>{me.name}</strong></div>}
         <div className="ref-top-actions">
           {data.settings.rehearsal && <span className="chip chip-warn">{fr.common.rehearsal}</span>}
-          {isAdmin && !locked && race.status === 'before' && (
-            <button
-              className="btn btn-accent" disabled={noBaseline.length > 0 || teams.length === 0}
-              onClick={() => ask(T.startAsk, T.startText, T.start, () => act({ kind: 'start' }))}
-            >
-              {T.start}
-            </button>
-          )}
-          {isAdmin && !locked && race.status === 'running' && (
-            <button className="btn btn-ghost" onClick={() => ask(T.pauseAllAsk, T.pauseAllText, T.pauseAll, () => act({ kind: 'pause' }), true)}>
-              {T.pauseAll}
-            </button>
-          )}
-          {isAdmin && !locked && race.globalPaused && (
-            <button className="btn btn-accent" onClick={() => act({ kind: 'resume' })}>{T.resumeAll}</button>
-          )}
-          {isAdmin && locked && (
-            <button className="btn btn-ghost" onClick={() => ask(T.unlockAsk, T.unlockText, T.unlock, () => act({ kind: 'unlock' }))}>
-              {T.unlock}
-            </button>
-          )}
+          {isAdmin && <a className="btn btn-accent" href="/admin/course">{T.toCourse}</a>}
           <span className="ref-link" data-state={link === 'online' && pending.length === 0 ? 'ok' : link === 'online' ? 'busy' : 'bad'}>
             <i aria-hidden />
             {pending.length > 0 ? T.pending(pending.length) : link === 'online' ? T.online : ''}
@@ -570,7 +564,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       )}
       {me && race.status === 'before' && !locked && noBaseline.length === 0 && <p className="ref-banner" data-tone="info">{T.waitStart}</p>}
       {me && locked && <p className="ref-banner" data-tone="info">{T.lockedMine}</p>}
-      {me && cp && !(sheet?.step === 'keypad' && sheet.purpose === 'call' && sheet.teamId === cp.teamId) && (
+      {me && cp && !(cp.phase === 'late' && dismissed.has(`late:${cp.teamId}:${cp.call.at}`)) && !(sheet?.step === 'keypad' && sheet.purpose === 'call' && sheet.teamId === cp.teamId) && (
         <div className="ref-sync" data-phase={cp.phase} role="alert">
           <div>
             <span>{cp.phase === 'soon' ? T.sync.soonTitle(formatClock(cp.call.at)) : cp.phase === 'now' ? T.sync.nowTitle : T.sync.lateTitle}</span>
@@ -580,6 +574,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             {cp.call.text && <b className="ref-sync-msg">{cp.call.text}</b>}
           </div>
           <button className="btn btn-accent btn-big" onClick={() => openCall(cp)}>{cp.phase === 'soon' ? T.sync.openSoon : T.sync.open}</button>
+          {cp.phase === 'late' && <button className="ref-dismiss" onClick={() => dismiss(`late:${cp.teamId}:${cp.call.at}`)}>✕ {T.dismiss}</button>}
         </div>
       )}
       {me && calls.map((c) => (
@@ -593,6 +588,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               {T.roundButton}
             </button>
           )}
+          <button className="ref-dismiss" onClick={() => dismiss(`nudge:${c.teamId}:${c.at}`)}>✕ {T.dismiss}</button>
         </div>
       ))}
       {afterEnd && !locked && (

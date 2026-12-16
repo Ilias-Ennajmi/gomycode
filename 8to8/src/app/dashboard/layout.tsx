@@ -1,6 +1,6 @@
-import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { requireRole } from '@/core/session';
+import { NavLink } from '../admin/NavLink';
 import { Shell } from '../admin/Shell';
 import './dashboard.css';
 
@@ -14,13 +14,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <Shell wide>
       <nav className="dash-nav">
-        <Link href="/dashboard">{D.nav.live}</Link>
-        <Link href="/dashboard/arbitres">{D.refs.nav}</Link>
-        <Link href="/dashboard/journal">{D.nav.journal}</Link>
-        <Link href="/dashboard/coureurs">{fr.share.runnersNav}</Link>
-        <Link href="/dashboard/resultats">{D.nav.results}</Link>
-        <Link href="/dashboard/synthese">{D.nav.summary}</Link>
-        <Link href="/dashboard/feuilles">{D.nav.sheets}</Link>
+        <NavLink href="/dashboard" exact>{D.nav.live}</NavLink>
+        <NavLink href="/dashboard/arbitres">{D.refs.nav}</NavLink>
+        <NavLink href="/dashboard/journal">{D.nav.journal}</NavLink>
+        <NavLink href="/dashboard/coureurs">{fr.share.runnersNav}</NavLink>
+        <NavLink href="/dashboard/resultats">{D.nav.results}</NavLink>
+        <NavLink href="/dashboard/synthese">{D.nav.summary}</NavLink>
+        <NavLink href="/dashboard/feuilles">{D.nav.sheets}</NavLink>
       </nav>
       {children}
     </Shell>
