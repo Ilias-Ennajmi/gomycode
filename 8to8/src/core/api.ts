@@ -93,6 +93,10 @@ function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAc
       }
       return Object.keys(upTo).length === 0 ? null : { ...base, kind: 'publish', upTo };
     }
+    case 'duty':
+      if (!team(raw.teamId) || typeof raw.holderId !== 'string') return null;
+      if (!data.referees.some((r) => r.id === raw.holderId && r.active && covers(r, raw.teamId as Id))) return null;
+      return { ...base, kind: 'duty', teamId: raw.teamId as Id, holderId: raw.holderId };
     default:
       return null;
   }
@@ -111,7 +115,11 @@ function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: numbe
   const late = !ref.active;
   if (late && !(ref.deactivatedAt && a.at <= ref.deactivatedAt && now - ref.deactivatedAt <= DRAIN_MS)) return null;
   let teamId: Id | undefined;
-  if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
+  // Prendre le tapis : pour soi seulement, jamais au nom d'un autre arbitre.
+  if (a.kind === 'duty') {
+    if (late || a.holderId !== ref.id) return null;
+    teamId = a.teamId;
+  } else if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'pause' || a.kind === 'resume') teamId = a.teamId;
   else if (a.kind === 'void' || a.kind === 'edit') {
     const t = targets.get(a.target);
     if (t && (t.kind === 'reading' || t.kind === 'switch' || t.kind === 'pause' || t.kind === 'resume')) teamId = t.teamId;
@@ -158,7 +166,7 @@ export async function postActions(store: Store, actor: Actor | null, body: unkno
   let locked = computeRace(data.settings, data.teams, data.actions, now).locked;
   for (const a of fresh) {
     if (a.kind === 'unlock') locked = false;
-    else if (locked && a.kind !== 'publish') return { status: 403, body: { error: 'locked' } };
+    else if (locked && a.kind !== 'publish' && a.kind !== 'duty') return { status: 403, body: { error: 'locked' } };
     else if (a.kind === 'lock') locked = true;
   }
   if (data.actions.length + fresh.length > MAX_ACTIONS) return { status: 507, body: { error: 'full' } };
@@ -182,7 +190,7 @@ export function refereeView(data: RaceData, actor: Actor) {
       const t = byId.get(a.target);
       return !!t && t.kind !== 'edit' && t.kind !== 'void' && mine(t);
     }
-    if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'adjust') return covers(me, a.teamId);
+    if (a.kind === 'reading' || a.kind === 'switch' || a.kind === 'adjust' || a.kind === 'duty') return covers(me, a.teamId);
     if (a.kind === 'pause' || a.kind === 'resume') return a.teamId === undefined || covers(me, a.teamId);
     return true;
   };

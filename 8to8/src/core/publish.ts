@@ -47,6 +47,8 @@ function gated(a: Action): boolean {
 export function publishedActions(actions: Action[], cuts: Record<Id, number> = publishCuts(actions)): Action[] {
   const byId = new Map(actions.map((a) => [a.id, a]));
   return actions.filter((a) => {
+    // Qui tient quel tapis ne regarde que l'organisation.
+    if (a.kind === 'duty') return false;
     if (!gated(a)) return true;
     const teamId = teamOfAction(a, byId);
     return teamId !== null && a.seq <= (cuts[teamId] ?? 0);

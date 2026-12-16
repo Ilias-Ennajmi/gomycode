@@ -69,3 +69,9 @@
   .course-start { font-size: 30px; min-height: 72px; }
   .course-step-head { flex-wrap: wrap; }
 }
+
+.course-duty { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0 8px; font-size: .9rem; }
+.course-duty-ref { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, #ddd); }
+.course-duty-ref[data-on] { border-color: var(--team); background: color-mix(in srgb, var(--team) 14%, transparent); }
+.course-duty-ref form { display: inline; }
+.course-duty-ref .b { padding: 2px 6px; min-height: 0; font-size: .8rem; }

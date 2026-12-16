@@ -33,6 +33,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         const t = byId.get(a.target);
         return `${D.kinds.void} · ${t ? describe(t) : a.target}`;
       }
+      case 'duty': return `${D.kinds.duty} · ${team(a.teamId)} · ${refs.get(a.holderId) ?? '?'}`;
       case 'publish': return `${a.device === 'auto' ? D.kinds.publishAuto : D.kinds.publish} · ${Object.keys(a.upTo).map((id) => team(id)).join(', ')}`;
       case 'edit': {
         const t = byId.get(a.target);

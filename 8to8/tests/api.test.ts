@@ -390,3 +390,30 @@ describe('arbitre de secours sur plusieurs tapis', () => {
     expect((await postActions(store, REF, { actions: [read('action-000B', { teamId: 'B', runnerId: 'q1' })] }, NOW)).status).toBe(400);
   });
 });
+
+describe('titulaire et remplaçant', () => {
+  const SUB: Actor = { role: 'referee', referee: referee({ id: 'ref-R', name: 'Rémi', reserve: true, sort: 1 }) };
+  const take = (id: string, holderId: string, teamId = 'A') => ({ id, at: T0, device: 'd', kind: 'duty', teamId, holderId });
+  beforeEach(async () => {
+    await store.saveReferee(referee());
+    await store.saveReferee(referee({ id: 'ref-R', name: 'Rémi', reserve: true, sort: 1 }));
+  });
+  it('le remplaçant prend le tapis pour lui-même', async () => {
+    expect((await postActions(store, SUB, { actions: [take('action-dut1', 'ref-R')] }, NOW)).status).toBe(200);
+    expect((await store.load()).actions[0]).toMatchObject({ kind: 'duty', holderId: 'ref-R', refereeId: 'ref-R' });
+  });
+  it("jamais au nom d'un autre, ni sur un tapis qui n'est pas le sien", async () => {
+    expect((await postActions(store, SUB, { actions: [take('action-dut1', 'ref-A')] }, NOW)).status).toBe(400);
+    expect((await postActions(store, SUB, { actions: [take('action-dut2', 'ref-R', 'B')] }, NOW)).status).toBe(400);
+  });
+  it("l'organisateur met qui il veut au tapis, même course verrouillée", async () => {
+    await postActions(store, ADMIN, { actions: [{ id: 'action-strt', at: T0, device: 'd', kind: 'start' }, { id: 'action-lock', at: T0, device: 'd', kind: 'lock' }] }, NOW);
+    expect((await postActions(store, ADMIN, { actions: [take('action-dut1', 'ref-R')] }, NOW)).status).toBe(200);
+  });
+  it('le remplaçant reçoit qui tient le tapis ; le public, jamais', async () => {
+    await postActions(store, SUB, { actions: [take('action-dut1', 'ref-R')] }, NOW);
+    const v = refereeView(await store.load(), REF);
+    expect(v.actions.map((a) => a.kind)).toEqual(['duty']);
+    expect(v.referees.map((r) => r.id).sort()).toEqual(['ref-A', 'ref-R']);
+  });
+});

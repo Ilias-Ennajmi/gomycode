@@ -65,3 +65,12 @@ export async function raceControl(form: FormData) {
   if (kind !== 'pause' && kind !== 'resume' && kind !== 'lock' && kind !== 'unlock') back('err', C.bad);
   (await send([{ kind } as ActionPayload])) ? back('ok', C.done) : back('err', C.bad);
 }
+
+/** Met un arbitre au tapis : c'est son téléphone qui sonne et ouvre le clavier, les autres passent en veille. */
+export async function setDuty(form: FormData) {
+  await requireRole('admin');
+  const teamId = String(form.get('teamId') ?? '');
+  const holderId = String(form.get('holderId') ?? '');
+  const ref = (await getStore().load()).referees.find((r) => r.id === holderId);
+  (await send([{ kind: 'duty', teamId, holderId }])) ? back('ok', C.dutySet(ref?.name ?? ''), `#t-${teamId}`) : back('err', C.bad);
+}

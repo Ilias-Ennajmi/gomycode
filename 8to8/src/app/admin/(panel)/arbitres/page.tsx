@@ -41,6 +41,7 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
             {list.map((x) => <option key={x.id} value={x.id}>{x.treadmill} · {x.name}</option>)}
           </select>
         </label>
+        <label className="check"><input type="checkbox" name="reserve" value="1" defaultChecked={!!r.reserve} /> {A.reserveBox}</label>
         <label className="f">{A.code}<input name="code" inputMode="numeric" pattern="[0-9 ]{6,7}" maxLength={7} placeholder={A.codeKeep} autoComplete="off" /></label>
         {list.length > 1 && (
           <fieldset className="ref-extra">
@@ -71,7 +72,7 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
       <div id={`arbitre-${r.id}`} className="hub-ref">
         {code ? <img src={`/qr?arbitre=${code}`} alt={`QR ${r.name}`} width={140} height={140} /> : <div className="hub-noqr" aria-hidden>?</div>}
         <div className="hub-ref-body">
-          <strong>{r.name}</strong>
+          <strong>{r.name}</strong> <span className="chip">{r.reserve ? A.reserveTag : A.titularTag}</span>
           {code ? (
             <p className="hub-code"><span className="muted">{H.code}</span> <span className="num">{code.slice(0, 3)} {code.slice(3)}</span></p>
           ) : (
@@ -100,7 +101,7 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
 
       {list.length === 0 && <p className="flash" data-tone="warn">{A.needTeams}</p>}
       {list.map((t) => {
-        const mine = referees.filter((r) => r.teamId === t.id && r.active).sort((a, b) => a.sort - b.sort);
+        const mine = referees.filter((r) => r.teamId === t.id && r.active).sort((a, b) => Number(!!a.reserve) - Number(!!b.reserve) || a.sort - b.sort);
         return (
           <section key={t.id} className="card hub-team" style={{ '--team': t.color } as React.CSSProperties}>
             <h2 className="hub-team-title"><span className="team-no">{fr.common.treadmill} {t.treadmill}</span> {t.name}</h2>
@@ -115,6 +116,7 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
             <form action={createReferee} className="ref-edit ref-new">
               <input type="hidden" name="teamId" value={t.id} />
               <label className="f">{A.newName}<input name="name" maxLength={40} required placeholder={A.placeholder} /></label>
+              <label className="check"><input type="checkbox" name="reserve" value="1" defaultChecked={mine.some((r) => !r.reserve)} /> {A.reserveBox}</label>
               <SubmitButton className="b b-main">{A.add}</SubmitButton>
             </form>
           </section>

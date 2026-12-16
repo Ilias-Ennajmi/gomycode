@@ -15,6 +15,7 @@ import { computeRace, type EffectiveAction, type TeamRace } from '@/core/race';
 import { CALL_WINDOW_MS, callPhase, type CallPhase } from '@/core/rounds';
 import { pickHints, type PickHint } from '@/core/stats';
 import { phoneLinks } from '@/core/phone';
+import { onDuty } from '@/core/referees';
 import { formatClock, withClockTime } from '@/core/time';
 import type { Action, ActionPayload, Id, NewAction, RaceData, Runner, Team } from '@/core/types';
 import { Avatar, inkOn } from '../Avatar';
@@ -336,12 +337,17 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
   // Temps couru par chacun et coureur suggéré, pour choisir le prochain sans déséquilibrer l'équipe.
   const hints = (teamId: Id): Map<Id, PickHint> | null => (data && race ? pickHints(data.settings, race, data.runners, teamId, now) : null);
 
+  // Qui tient chaque tapis : seul l'arbitre au tapis est sonné et reçoit le clavier. Les autres restent en veille.
+  const myTeams = useMemo(() => (data?.me ? (data.me.teamIds?.length ? data.me.teamIds : [data.me.teamId]) : []), [data]);
+  const holderOf = useCallback((teamId: Id) => (data && race ? onDuty(data.referees, race.effective, teamId) : null), [data, race]);
+  const dutyTeams = useMemo(() => (data?.me ? myTeams.filter((t) => holderOf(t) === data.me?.id) : []), [data, myTeams, holderOf]);
+
   // Ce qui réclame une saisie en dehors des appels : une relance de l'organisateur.
   const calls = useMemo(() => {
     if (!data || !race || race.startedAt === null || race.locked) return [];
     const out: { teamId: Id; kind: 'round' | 'nudge'; at: number; text: string }[] = [];
     for (const t of data.teams) {
-      if (t.archived) continue;
+      if (t.archived || (data.me && !dutyTeams.includes(t.id))) continue;
       const last = race.teams[t.id]?.lastReadingAt ?? 0;
       if (race.teams[t.id]?.lastDam == null) continue;
       const nudge = data.nudges.filter((n) => n.teamId === t.id && n.at > last).sort((a, b) => b.at - a.at)[0];
@@ -349,22 +355,21 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       if (nudge) out.push({ teamId: t.id, kind: 'nudge', at: nudge.at, text: nudge.text });
     }
     return out.filter((c) => !dismissed.has(`nudge:${c.teamId}:${c.at}`));
-  }, [data, race, now, dismissed]);
+  }, [data, race, now, dismissed, dutyTeams]);
 
   // Appel synchronisé, pour les tapis de l'arbitre : clavier ouvert quinze secondes avant le bip, puis dix secondes par tapis.
-  const myTeams = useMemo(() => (data?.me ? (data.me.teamIds?.length ? data.me.teamIds : [data.me.teamId]) : []), [data]);
-  const windowMs = CALL_WINDOW_MS * Math.max(1, myTeams.length);
+  const windowMs = CALL_WINDOW_MS * Math.max(1, dutyTeams.length);
   const cp: TeamCall | null = useMemo(() => {
     if (!data?.me || !race || race.locked) return null;
     // Le tapis le plus pressé d'abord : un arbitre de secours enchaîne ses tapis, chacun daté du même bip.
-    for (const teamId of myTeams) {
+    for (const teamId of dutyTeams) {
       const R = race.teams[teamId];
       if (!R || R.lastDam === null || R.paused) continue;
       const p = callPhase(data.settings, race.startedAt, R.lastReadingAt, now, windowMs);
       if (p) return { ...p, teamId };
     }
     return null;
-  }, [data, race, now, myTeams, windowMs]);
+  }, [data, race, now, dutyTeams, windowMs]);
 
   const openCall = useCallback((p: TeamCall) => {
     if (!race) return;
@@ -624,12 +629,20 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                   </span>
                   {afterEnd && !locked && <span className="ref-tab-flag" data-done={finalDone(t)}>{finalDone(t) ? '✓' : '!'}</span>}
                   {!afterEnd && (R.anomalies.length > 0 || calls.some((c) => c.teamId === t.id)) && <span className="ref-tab-flag" data-done="false">!</span>}
+                  {me && holderOf(t.id) !== me.id && <span className="ref-tab-standby">{T.duty.tab}</span>}
                 </button>
               );
             })}
           </nav>}
 
-          {team && (
+          {team && me && holderOf(team.id) !== me.id && (
+            <Standby
+              team={team} R={race.teams[team.id]} current={runner(race.teams[team.id].currentRunnerId)}
+              holder={refName(holderOf(team.id))} titular={me.teamId === team.id && !data.referees.find((r) => r.id === me.id)?.reserve}
+              onTake={() => ask(T.duty.askTitle(team.treadmill), T.duty.askText(refName(holderOf(team.id))), T.duty.take, () => act({ kind: 'duty', teamId: team.id, holderId: me.id }))}
+            />
+          )}
+          {team && (!me || holderOf(team.id) === me.id) && (
             <TeamPanel
               team={team} R={race.teams[team.id]} current={runner(race.teams[team.id].currentRunnerId)}
               stint={stintMs(race.teams[team.id], race.startedAt, now, data.settings.endAt)}
@@ -710,7 +723,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
                   const ready = st !== undefined && now < st;
                   const late = st !== undefined && now > st + windowMs;
                   const team = teams.find((t) => t.id === sheet.teamId);
-                  const many = myTeams.length > 1 && team ? `${T.sync.team(team.treadmill, team.name)} · ` : '';
+                  const many = dutyTeams.length > 1 && team ? `${T.sync.team(team.treadmill, team.name)} · ` : '';
                   return (
                     <>
                       <SheetHead
@@ -904,6 +917,27 @@ function SheetHead({ title, sub, onClose }: { title: string; sub?: string; onClo
       </div>
       <button className="sheet-close" onClick={onClose} aria-label={fr.common.close}>×</button>
     </header>
+  );
+}
+
+/** Tapis tenu par un autre arbitre : pas de sonnerie, pas de clavier. Un bouton pour prendre le relais. */
+function Standby(p: { team: Team; R: TeamRace; current?: Runner; holder: string | null; titular: boolean; onTake: () => void }) {
+  const { team, R, current } = p;
+  return (
+    <section className="panel panel-standby" style={{ '--team': team.color, '--team-ink': inkOn(team.color) } as React.CSSProperties}>
+      <header className="panel-head">
+        <span className="panel-treadmill">{fr.common.treadmill} {team.treadmill}</span>
+        <h1>{team.name}</h1>
+        <div className="panel-total"><strong className="num">{formatKm(R.totalDam)}</strong> {fr.common.km}</div>
+      </header>
+      <div className="standby">
+        <span className="standby-badge">{p.titular ? T.duty.relieved : T.duty.reserve}</span>
+        <strong>{p.holder ? (p.titular ? T.duty.tookOver(p.holder) : T.duty.holds(p.holder)) : T.duty.nobody}</strong>
+        <p>{T.duty.quiet}</p>
+        {current && <p className="muted">{T.onTreadmill} : {current.firstName} {current.lastName}</p>}
+        <button className="btn btn-accent btn-big" onClick={p.onTake}>{p.titular ? T.duty.takeBack : T.duty.take}</button>
+      </div>
+    </section>
   );
 }
 

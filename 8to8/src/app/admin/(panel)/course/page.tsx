@@ -9,7 +9,8 @@ import { getStore } from '@/core/store';
 import { formatClock, formatLongDate } from '@/core/time';
 import { Flash, type FlashParams } from '../../Flash';
 import { ConfirmSubmit, SubmitButton } from '../../Tools';
-import { chooseFirst, raceControl, startRace } from './actions';
+import { onDuty } from '@/core/referees';
+import { chooseFirst, raceControl, setDuty, startRace } from './actions';
 import { Countdown } from './Countdown';
 import './course.css';
 
@@ -27,6 +28,27 @@ export default async function Course({ searchParams }: { searchParams: FlashPara
   const runnersOf = (id: string) => data.runners.filter((r) => r.teamId === id && !r.archived).sort((a, b) => a.sort - b.sort);
   const runner = (id: string | null) => data.runners.find((r) => r.id === id);
   const refsOf = (id: string) => data.referees.filter((r) => r.active && (r.teamId === id || r.extraTeamIds?.includes(id)));
+  // Qui tient chaque tapis : un nom en gras, les autres (remplaçants) avec un bouton pour les mettre au tapis.
+  const Duty = ({ teamId }: { teamId: string }) => {
+    const refs = refsOf(teamId).sort((a, b) => Number(!!a.reserve) - Number(!!b.reserve) || a.sort - b.sort);
+    if (refs.length === 0) return <p className="course-ref course-warn">{C.noReferee}</p>;
+    const holder = onDuty(data.referees, race.effective, teamId);
+    return (
+      <div className="course-duty">
+        {refs.map((r) => (
+          <span key={r.id} className="course-duty-ref" data-on={r.id === holder || undefined}>
+            <b>{r.name}</b> <small className="muted">{r.id === holder ? C.onDuty : r.reserve ? C.reserve : C.titular}</small>
+            {r.id !== holder && (
+              <form action={setDuty}>
+                <input type="hidden" name="teamId" value={teamId} /><input type="hidden" name="holderId" value={r.id} />
+                <SubmitButton className="b b-text b-small">{C.putOn}</SubmitButton>
+              </form>
+            )}
+          </span>
+        ))}
+      </div>
+    );
+  };
   const hhmm = (t: number) => formatClock(t).slice(0, 5).replace(':', ' h ');
   const before = race.status === 'before' && !race.locked;
   const afterEnd = now >= s.endAt;
@@ -77,7 +99,6 @@ export default async function Course({ searchParams }: { searchParams: FlashPara
               {teams.map((t) => {
                 const R = race.teams[t.id];
                 const cur = R?.lastDam != null ? runner(R.currentRunnerId) : undefined;
-                const refs = refsOf(t.id);
                 const pick = (
                   <form action={chooseFirst} className="course-pick">
                     <input type="hidden" name="teamId" value={t.id} />
@@ -96,9 +117,7 @@ export default async function Course({ searchParams }: { searchParams: FlashPara
                       <h3>{t.name}</h3>
                       {cur && <span className="course-ok">✓ {C.ready}</span>}
                     </div>
-                    <p className={refs.length ? 'muted course-ref' : 'course-ref course-warn'}>
-                      {refs.length ? `${C.referee} : ${refs.map((r) => r.name).join(', ')}` : C.noReferee}
-                    </p>
+                    <Duty teamId={t.id} />
                     {cur ? (
                       <>
                         <div className="course-chosen">
@@ -169,6 +188,7 @@ export default async function Course({ searchParams }: { searchParams: FlashPara
                   <span className="muted">{C.tapis(t.treadmill)} · {t.name}</span>
                   <strong>{cur ? `${cur.firstName} ${cur.lastName}` : C.nobody}</strong>
                   <span className="num">{formatKm(R?.totalDam ?? 0)} {fr.common.km}</span>
+                  <Duty teamId={t.id} />
                 </div>
               );
             })}

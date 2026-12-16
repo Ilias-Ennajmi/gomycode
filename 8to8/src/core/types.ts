@@ -33,6 +33,8 @@ export type Referee = {
   teamId: Id;
   /** Tapis qu'il couvre aussi, en secours (pause, absence de l'arbitre en titre). */
   extraTeamIds?: Id[] | null;
+  /** Remplaçant : son téléphone reste en veille (ni sonnerie ni clavier) tant qu'il n'a pas pris le tapis. */
+  reserve?: boolean | null;
   codeHash: string;
   /** Copie chiffrée du code, pour la page Jour J. Ne quitte jamais le serveur. */
   codeSeal?: string | null;
@@ -101,7 +103,7 @@ export type Settings = {
   screen: ScreenState;
 };
 
-export type ActionKind = 'start' | 'reading' | 'switch' | 'pause' | 'resume' | 'adjust' | 'edit' | 'void' | 'lock' | 'unlock' | 'publish';
+export type ActionKind = 'start' | 'reading' | 'switch' | 'pause' | 'resume' | 'adjust' | 'edit' | 'void' | 'lock' | 'unlock' | 'publish' | 'duty';
 
 /**
  * Dans un relevé, `runnerId` est le coureur sur le tapis APRÈS le relevé. La distance parcourue
@@ -118,7 +120,9 @@ export type ActionPayload =
   | { kind: 'void'; target: Id }
   | { kind: 'lock' | 'unlock' }
   /** Rend publics, par équipe, les chiffres jusqu'au numéro d'ordre indiqué (celui que l'organisateur avait sous les yeux). */
-  | { kind: 'publish'; upTo: Record<Id, number> };
+  | { kind: 'publish'; upTo: Record<Id, number> }
+  /** Qui tient le tapis à partir de maintenant : lui seul est sonné et reçoit le clavier des appels. */
+  | { kind: 'duty'; teamId: Id; holderId: Id };
 
 export type NewAction = ActionPayload & { id: Id; at: number; device: string; refereeId?: Id | null; flag?: 'reassigned' };
 export type Action = NewAction & { seq: number; receivedAt: number; actor: 'admin' | 'referee' };

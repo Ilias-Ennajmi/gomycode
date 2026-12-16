@@ -35,7 +35,7 @@ export async function createReferee(form: FormData) {
   if (!data.teams.some((t) => t.id === teamId && !t.archived)) err(A.errTeam);
   const { codeHash, codeSeal } = freshCode(data.referees);
   const id = randomUUID();
-  await store.saveReferee({ id, name, teamId, codeHash, codeSeal, active: true, sort: data.referees.length, gen: 1 });
+  await store.saveReferee({ id, name, teamId, reserve: form.get('reserve') === '1', codeHash, codeSeal, active: true, sort: data.referees.length, gen: 1 });
   showRow(id, A.created(name));
 }
 
@@ -63,7 +63,7 @@ export async function updateReferee(form: FormData) {
   }
   // Changement de tapis : ses saisies d'avant, peut-être encore dans son téléphone, restent recevables.
   const moved = teamId !== ref.teamId ? { prevTeamId: ref.teamId, movedAt: Date.now() } : {};
-  await store.saveReferee({ ...ref, name, teamId, extraTeamIds, ...moved, ...codeChange });
+  await store.saveReferee({ ...ref, name, teamId, extraTeamIds, reserve: form.get('reserve') === '1', ...moved, ...codeChange });
   showRow(ref.id, A.saved(name));
 }
 
