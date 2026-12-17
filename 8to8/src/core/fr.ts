@@ -222,7 +222,7 @@ export const fr = {
       finalHour: 'Dernière heure',
       hourWin: (a: string, h: number, km: string) => `${a} gagne l'heure ${h} avec ${km} km`,
     },
-    podium: 'Le podium', follow: 'Suivez la course',
+    podium: 'Le podium', winner: 'VAINQUEUR', finalRanking: 'Classement final', follow: 'Suivez la course',
   },
   admin: {
     title: 'Organisation',
@@ -406,7 +406,7 @@ export const fr = {
     bannerCurrent: 'Annonce en cours :',
     remote: 'Télécommande', remoteIntro: "L'écran public, depuis votre téléphone.", rotationNow: 'Rotation automatique', showing: 'À l’écran :',
     quick: ['Départ dans 5 minutes', 'Remise des prix sur la scène', 'Bravo à toutes les équipes'],
-    podium: 'Podium', podiumStart: 'Lancer le podium', podiumStop: 'Retirer le podium', podiumNote: 'Révèle le troisième, puis le deuxième, puis le vainqueur. Disponible une fois la course terminée.',
+    podium: 'Podium', podiumStart: 'Lancer le podium', podiumStop: 'Retirer le podium', podiumNote: 'Révèle le troisième, puis le deuxième, puis le vainqueur, et enfin le classement final avec les logos. Disponible une fois la course terminée.',
     podiumOn: 'Le podium est affiché.',
   },
   suivi: {
