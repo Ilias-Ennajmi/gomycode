@@ -6,7 +6,7 @@ import { formatKm } from '@/core/km';
 import type { PublicSnapshot } from '@/core/snapshot';
 import { freshMoments, type Moment } from '@/core/stats';
 import { clock } from '@/client/clock';
-import { Avatar } from '../Avatar';
+import { Avatar, inkOn } from '../Avatar';
 
 const M = fr.screen.m;
 const MOMENT_MS = 6000;
@@ -52,7 +52,7 @@ export function Moments({ snapshot }: { snapshot: PublicSnapshot }) {
   const shown = current ? momentText(current, snapshot) : null;
   if (!current || !shown) return null;
   return (
-    <div className="moment" key={current.id} data-kind={current.kind} style={{ '--team': shown.color ?? 'var(--volt)' } as React.CSSProperties} role="status">
+    <div className="moment" key={current.id} data-kind={current.kind} style={{ '--team': shown.color ?? 'var(--volt)', '--team-ink': shown.color ? inkOn(shown.color) : '#00003c' } as React.CSSProperties} role="status">
       <p>{shown.text}</p>
     </div>
   );

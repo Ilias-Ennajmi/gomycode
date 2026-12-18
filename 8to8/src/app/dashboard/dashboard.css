@@ -16,7 +16,7 @@ td { padding: 10px 10px; border-bottom: 1px solid #eceef8; vertical-align: middl
 tr:last-child td { border-bottom: 0; }
 .r { text-align: right; }
 .strong { font-weight: 700; }
-.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 0 1px rgb(0 0 60 / 0.35); }
 
 /* Graphiques : fond bleu nuit, comme l'écran, pour que les couleurs d'équipe gardent leur éclat. */
 .chart { position: relative; margin: 0; padding: 18px; border-radius: 14px; background: var(--navy-deep); color: var(--white); }
@@ -146,3 +146,37 @@ tr[data-over='true'] td:first-child { font-weight: 700; }
 .dash-duty-swap > summary::-webkit-details-marker { display: none; }
 .dash-duty-list { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); display: grid; gap: 2px; min-width: 220px; padding: 6px; background: var(--white, #fff); border: 1px solid var(--line, #ddd); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
 .dash-duty-list form, .dash-duty-list button { width: 100%; text-align: left; }
+.call-how { margin-top: 10px; } .call-how summary { cursor: pointer; color: var(--muted, #5b5d7c); font-size: .9rem; }
+
+/* Respiration entre l'appel et les compteurs. */
+.call-panel + .tiles { margin-top: 12px; }
+/* Téléphone : chaque ligne devient une carte, les actions restent à portée de pouce (plus de défilement horizontal). */
+@media (max-width: 720px) {
+  .round-table thead, .teams-table thead { display: none; }
+  .round-table, .teams-table, .round-table tbody, .teams-table tbody { display: block; }
+  .round-table tr, .teams-table tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 14px 8px; border-bottom: 1px solid var(--line); }
+  .round-table tr:last-child, .teams-table tr:last-child { border-bottom: 0; }
+  .round-table td, .teams-table td { display: block; padding: 0; border: 0; text-align: left; }
+  .round-table tr[data-state='wait'] td:first-child { box-shadow: none; }
+  .round-table tr[data-state='wait'] { box-shadow: inset 4px 0 0 #e0483c; padding-left: 14px; }
+  .round-table td:nth-child(3), .round-table td:nth-child(6), .round-table td:nth-child(7) { grid-column: 1 / -1; }
+  .round-table td:nth-child(6):empty { display: none; }
+  .round-table td:nth-child(4)::before { content: 'À l’écran : '; color: #5b5d7c; font-weight: 400; }
+  .round-table td:nth-child(5)::before { content: 'En attente : '; color: #5b5d7c; font-weight: 400; }
+  .round-act { justify-content: flex-start; }
+  .round-act .b, .round-nudge select { min-height: 44px; }
+  .teams-table tr { grid-template-columns: auto 1fr auto; align-items: center; }
+  .teams-table td:nth-child(1) { font: 700 22px/1 var(--display); }
+  .teams-table td:nth-child(3) { font-size: 18px; }
+  .teams-table td:nth-child(n+4) { grid-column: 1 / -1; font-size: 14px; }
+  .teams-table td:nth-child(n+4)::before { color: #5b5d7c; }
+  .teams-table td:nth-child(4)::before { content: 'Écart : '; }
+  .teams-table td:nth-child(5)::before { content: 'Allure : '; }
+  .teams-table td:nth-child(6)::before { content: 'Relais : '; }
+  .teams-table td:nth-child(7)::before { content: 'Pause : '; }
+  .teams-table td:nth-child(8)::before { content: 'Ajustements : '; }
+  .teams-table td:nth-child(9)::before { content: 'Sur le tapis : '; }
+  .teams-table td:nth-child(11)::before { content: 'Alertes : '; }
+  .teams-table td:nth-child(7), .teams-table td:nth-child(8) { display: none; }
+  .dash-duty-list { right: auto; left: 0; }
+}

@@ -45,7 +45,7 @@ export async function saveTeam(form: FormData) {
     logoId: logoId as Id | null, sort: existing?.sort ?? data.teams.length,
   });
   if ('error' in team) back(path, 'err', team.error);
-  await store.saveTeam(team);
+  await store.saveTeam({ ...team, archived: existing?.archived ?? false });
   back(`/admin/equipes/${id}`, 'ok', E.saved);
 }
 
@@ -75,7 +75,7 @@ export async function saveRunner(form: FormData) {
     data.runners, data.settings,
   );
   if ('error' in runner) back(path, 'err', runner.error);
-  await store.saveRunner(runner);
+  await store.saveRunner({ ...runner, archived: existing?.archived ?? false });
   back(path, 'ok', E.saved);
 }
 

@@ -16,7 +16,6 @@ export function CallPanel({ settings, started, now, back }: { settings: Settings
   return (
     <section className="card call-panel" id="appel">
       <h2>{C.heading}</h2>
-      <p className="muted">{C.intro}</p>
       <p className="call-next">
         <strong>{!started ? C.notStarted : next ? C.next(formatClock(next.at)) : C.none}</strong>
         {manual && <span className="muted"> · {C.manual(formatClock(manual.at), manual.text)}</span>}
@@ -42,6 +41,7 @@ export function CallPanel({ settings, started, now, back }: { settings: Settings
           <small className="muted">{C.nowNote}</small>
         </form>
       </div>
+      <details className="call-how"><summary>{C.how}</summary><p className="muted">{C.intro}</p></details>
       {back === '/admin/test' && <p className="muted">{C.testNote}</p>}
     </section>
   );

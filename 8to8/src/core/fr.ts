@@ -372,6 +372,7 @@ export const fr = {
     underMin: 'Coureurs sous le temps minimum', underMinNone: 'Tous les coureurs ont atteint le temps minimum.', underMinRow: (run: string, min: string) => `${run} courus sur ${min} demandés`,
     call: {
       heading: 'Appel aux arbitres',
+      how: 'Comment marche un appel ?',
       intro: "À chaque appel, le clavier s'ouvre sur les téléphones des arbitres : 15 secondes pour se préparer devant le tapis, puis un bip et 10 secondes pour valider la distance affichée (10 secondes de plus par tapis pour un arbitre de secours). Tous les chiffres sont datés du bip : le classement compare le même instant.",
       next: (h: string) => `Prochain appel à ${h}`,
       none: 'Plus d’appel prévu.',

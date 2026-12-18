@@ -79,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
       <h2>{D.teams}</h2>
       <p className="muted">{D.round.fullNote}</p>
       <div className="card table-wrap">
-        <table className="grid">
+        <table className="grid teams-table">
           <thead>
             <tr>
               <th>{D.rank}</th><th>{D.team}</th><th className="r">{D.distance}</th><th className="r">{D.gap}</th><th className="r">{D.pace}</th>

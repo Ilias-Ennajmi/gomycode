@@ -101,6 +101,7 @@
   width: 6px;
   border-radius: 3px;
   background: var(--team);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4);
 }
 .ref-tab[aria-current='true'] { border-color: var(--white); background: rgb(255 255 255 / 0.12); }
 .ref-tab-name { font: 700 24px/1.1 var(--display); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
