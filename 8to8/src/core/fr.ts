@@ -322,6 +322,12 @@ export const fr = {
       errCode: 'Le code doit faire exactement 6 chiffres.',
       errCodeUsed: 'Ce code est déjà celui d’un autre arbitre.',
       saved: (name: string) => `${name} : modifications enregistrées.`,
+      blockTitular: 'Arbitres principaux', blockReserve: 'Remplaçants',
+      statTitular: 'Tapis avec arbitre principal', statReserve: 'Remplaçants', statOnDuty: 'Tapis tenus maintenant',
+      onDuty: 'au tapis', standby: 'en veille', putOn: 'Mettre au tapis',
+      showQr: 'QR code de connexion', edit: 'Modifier',
+      noTitular: 'Pas d’arbitre principal', noReserve: 'Aucun remplaçant pour l’instant.',
+      addTitle: 'Ajouter un arbitre', addNote: 'Les tapis couverts en plus (remplaçant de plusieurs tapis) se règlent ensuite dans « Modifier ».',
     },
   },
   dash: {

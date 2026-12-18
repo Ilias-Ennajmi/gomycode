@@ -9,7 +9,10 @@ import { getStore } from '@/core/store';
 import type { Referee, Team } from '@/core/types';
 import { Flash, type FlashParams } from '../../Flash';
 import { ConfirmSubmit, CopyButton, SubmitButton } from '../../Tools';
-import { createReferee, deleteReferee, regenerateCode, setRefereeActive, updateReferee } from './actions';
+import { createReferee, deleteReferee, putOnDuty, regenerateCode, setRefereeActive, updateReferee } from './actions';
+import { onDuty, refereeTeamIds } from '@/core/referees';
+import { Avatar } from '@/app/Avatar';
+import './arbitres.css';
 import '../jour-j/jourj.css';
 
 const A = fr.admin.referees;
@@ -27,7 +30,6 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
   const url = (path: string) => publicUrl(h, path) ?? path;
   const inactive = referees.filter((r) => !r.active).sort((a, b) => a.name.localeCompare(b.name));
   const teamOf = new Map(teams.map((t) => [t.id, t]));
-  const backups = referees.filter((r) => r.active && (r.extraTeamIds ?? []).length > 0);
 
   /** Fiche modifiable directement : nom, tapis, tapis de secours, code choisi. Un seul bouton Enregistrer. */
   const Edit = ({ r }: { r: Referee }) => (
@@ -64,64 +66,122 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
     </div>
   );
 
-  const Row = ({ r, team }: { r: Referee; team: Team }) => {
+  const holderOf = (teamId: string) => onDuty(referees, actions, teamId);
+  const coveredBy = (r: Referee) => refereeTeamIds(r).map((id) => teamOf.get(id)).filter((t): t is Team => !!t && !t.archived);
+  const titulars = referees.filter((r) => r.active && !r.reserve);
+  const subs = referees.filter((r) => r.active && r.reserve).sort((a, b) => (teamOf.get(a.teamId)?.treadmill ?? 0) - (teamOf.get(b.teamId)?.treadmill ?? 0) || a.sort - b.sort);
+  const onDutyCount = list.filter((t) => holderOf(t.id)).length;
+
+  /** Une carte arbitre, comme une carte équipe : logo, tapis, nom, statut, code et actions. */
+  const Card = ({ r, team }: { r: Referee; team: Team }) => {
     const code = openSecret(r.codeSeal);
     const link = code ? url(`/arbitre/login?code=${code}`) : '';
     const message = code ? refereeMessage({ name: r.name, treadmill: team.treadmill, team: team.name, code, link }) : '';
+    const tapis = coveredBy(r);
+    const holding = tapis.filter((t) => holderOf(t.id) === r.id);
+    const [first, ...rest] = r.name.split(' ');
     return (
-      <div id={`arbitre-${r.id}`} className="hub-ref">
-        {code ? <img src={`/qr?arbitre=${code}`} alt={`QR ${r.name}`} width={140} height={140} /> : <div className="hub-noqr" aria-hidden>?</div>}
-        <div className="hub-ref-body">
-          <strong>{r.name}</strong> <span className="chip">{r.reserve ? A.reserveTag : A.titularTag}</span>
-          {code ? (
-            <p className="hub-code"><span className="muted">{H.code}</span> <span className="num">{code.slice(0, 3)} {code.slice(3)}</span></p>
-          ) : (
-            <p><span className="chip-warn">{H.unknown}</span> <span className="muted">{H.unknownNote}</span></p>
-          )}
-          <div className="hub-acts">
-            {code && <a className="b b-main" href={whatsappShare(message)} target="_blank" rel="noreferrer">{H.whatsapp}</a>}
-            {code && <CopyButton text={message} label={H.copyMessage} done={H.copied} />}
-            <form action={regenerateCode}>
-              <input type="hidden" name="id" value={r.id} />
-              <ConfirmSubmit label={H.newCode} question={H.newCodeConfirm} className={code ? 'b b-text' : 'b b-line'} />
-            </form>
+      <article id={`arbitre-${r.id}`} className="refc" data-reserve={!!r.reserve || undefined} style={{ '--team': team.color } as React.CSSProperties}>
+        <header className="refc-head">
+          <Avatar photoId={null} firstName={first ?? ''} lastName={rest.join(' ')} color={r.reserve ? '#5b5d7c' : team.color} size={48} />
+          <div className="refc-id">
+            <strong className="refc-name">{r.name}</strong>
+            <span className="refc-role">{r.reserve ? `⇄ ${A.reserveTag}` : `★ ${A.titularTag}`}</span>
           </div>
-          <Edit r={r} />
+          <span className="refc-state" data-on={holding.length > 0 || undefined}>{holding.length > 0 ? `● ${A.onDuty}` : `◌ ${A.standby}`}</span>
+        </header>
+        <ul className="refc-tapis">
+          {tapis.map((t) => (
+            <li key={t.id} style={{ '--team': t.color } as React.CSSProperties} data-held={holderOf(t.id) === r.id || undefined}>
+              {t.logoId ? <img src={`/img/${t.logoId}`} alt="" /> : <i aria-hidden>{t.name.slice(0, 1)}</i>}
+              <span><b>{fr.common.treadmill} {t.treadmill}</b> {t.name}</span>
+              {holderOf(t.id) !== r.id && (
+                <form action={putOnDuty}>
+                  <input type="hidden" name="teamId" value={t.id} /><input type="hidden" name="holderId" value={r.id} />
+                  <ConfirmSubmit label={A.putOn} question={fr.dash.dutyAsk(r.name, t.treadmill, referees.find((x) => x.id === holderOf(t.id))?.name ?? null)} className="b b-text" />
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="refc-code">
+          {code ? <><span className="muted">🔑 {H.code}</span> <span className="num">{code.slice(0, 3)} {code.slice(3)}</span></> : <span className="chip-warn">{H.unknown}</span>}
         </div>
-      </div>
+        <div className="hub-acts">
+          {code && <a className="b b-main" href={whatsappShare(message)} target="_blank" rel="noreferrer">{H.whatsapp}</a>}
+          {code && <CopyButton text={message} label={H.copyMessage} done={H.copied} />}
+          <form action={regenerateCode}>
+            <input type="hidden" name="id" value={r.id} />
+            <ConfirmSubmit label={H.newCode} question={H.newCodeConfirm} className={code ? 'b b-text' : 'b b-line'} />
+          </form>
+        </div>
+        <div className="refc-more">
+          {code && (
+            <details>
+              <summary>{A.showQr}</summary>
+              <img className="refc-qr" src={`/qr?arbitre=${code}`} alt={`QR ${r.name}`} width={160} height={160} />
+            </details>
+          )}
+          <details>
+            <summary>{A.edit}</summary>
+            <Edit r={r} />
+          </details>
+        </div>
+      </article>
     );
   };
 
   return (
-    <div className="hub">
+    <div className="hub refs">
       <h1>{fr.admin.nav.referees}</h1>
       <p className="muted">{A.intro} {H.refsNote}</p>
       <Flash {...flash} />
-      {referees.some((r) => r.active) && <p className="hub-acts"><Link className="b b-line" href="/admin/arbitres/cartes">{H.refsCards}</Link></p>}
+      <div className="refs-stats">
+        <div className="refs-stat"><span>★ {A.statTitular}</span><strong className="num">{list.filter((t) => titulars.some((r) => r.teamId === t.id)).length}/{list.length}</strong></div>
+        <div className="refs-stat"><span>⇄ {A.statReserve}</span><strong className="num">{subs.length}</strong></div>
+        <div className="refs-stat"><span>● {A.statOnDuty}</span><strong className="num">{onDutyCount}/{list.length}</strong></div>
+        {referees.some((r) => r.active) && <Link className="b b-line" href="/admin/arbitres/cartes">{H.refsCards}</Link>}
+      </div>
 
       {list.length === 0 && <p className="flash" data-tone="warn">{A.needTeams}</p>}
-      {list.map((t) => {
-        const mine = referees.filter((r) => r.teamId === t.id && r.active).sort((a, b) => Number(!!a.reserve) - Number(!!b.reserve) || a.sort - b.sort);
-        return (
-          <section key={t.id} className="card hub-team" style={{ '--team': t.color } as React.CSSProperties}>
-            <h2 className="hub-team-title"><span className="team-no">{fr.common.treadmill} {t.treadmill}</span> {t.name}</h2>
-            {mine.length === 0 && <p className="chip-warn">{A.none}</p>}
-            {mine.map((r) => <Row key={r.id} r={r} team={t} />)}
-            {backups.filter((r) => (r.extraTeamIds ?? []).includes(t.id)).map((r) => (
-              <p key={r.id} className="ref-backup">
-                <a href={`#arbitre-${r.id}`}><strong>{r.name}</strong></a> <span className="chip">{A.backup}</span>{' '}
-                <span className="muted">{A.backupOf(teamOf.get(r.teamId)?.treadmill ?? 0)}</span>
-              </p>
-            ))}
-            <form action={createReferee} className="ref-edit ref-new">
-              <input type="hidden" name="teamId" value={t.id} />
-              <label className="f">{A.newName}<input name="name" maxLength={40} required placeholder={A.placeholder} /></label>
-              <label className="check"><input type="checkbox" name="reserve" value="1" defaultChecked={mine.some((r) => !r.reserve)} /> {A.reserveBox}</label>
-              <SubmitButton className="b b-main">{A.add}</SubmitButton>
-            </form>
-          </section>
-        );
-      })}
+
+      <h2>★ {A.blockTitular}</h2>
+      <div className="refc-grid">
+        {list.map((t) => {
+          const mine = titulars.filter((r) => r.teamId === t.id).sort((a, b) => a.sort - b.sort);
+          return mine.length > 0
+            ? mine.map((r) => <Card key={r.id} r={r} team={t} />)
+            : (
+              <article key={t.id} className="refc refc-empty" style={{ '--team': t.color } as React.CSSProperties}>
+                <span><b>{fr.common.treadmill} {t.treadmill}</b> {t.name}</span>
+                <span className="chip-warn">{A.noTitular}</span>
+              </article>
+            );
+        })}
+      </div>
+
+      <h2>⇄ {A.blockReserve}</h2>
+      {subs.length === 0 ? <p className="muted">{A.noReserve}</p> : (
+        <div className="refc-grid">
+          {subs.map((r) => { const t = teamOf.get(r.teamId); return t ? <Card key={r.id} r={r} team={t} /> : null; })}
+        </div>
+      )}
+
+      {list.length > 0 && (
+        <section className="card refs-add">
+          <h2>{A.addTitle}</h2>
+          <form action={createReferee} className="ref-edit ref-new">
+            <label className="f">{A.newName}<input name="name" maxLength={40} required placeholder={A.placeholder} /></label>
+            <label className="f">
+              {fr.common.treadmill}
+              <select name="teamId">{list.map((x) => <option key={x.id} value={x.id}>{x.treadmill} · {x.name}</option>)}</select>
+            </label>
+            <label className="check"><input type="checkbox" name="reserve" value="1" /> {A.reserveBox}</label>
+            <SubmitButton className="b b-main">{A.add}</SubmitButton>
+          </form>
+          <p className="muted">{A.addNote}</p>
+        </section>
+      )}
 
       {inactive.length > 0 && (
         <section>

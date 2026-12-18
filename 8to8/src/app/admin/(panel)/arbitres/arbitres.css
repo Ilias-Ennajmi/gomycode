@@ -1,0 +1,36 @@
+/* Page Arbitres : des cartes comme les équipes, un bloc pour les principaux, un pour les remplaçants. */
+.refs h2 { margin-top: 28px; }
+.refs-stats { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 12px 0 4px; }
+.refs-stat { display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; background: var(--white); border: 1px solid var(--line); min-width: 170px; }
+.refs-stat span { font-size: 13px; color: #5b5d7c; }
+.refs-stat strong { font: 700 28px/1.1 var(--display); }
+.refs-stats > .b { align-self: center; }
+
+.refc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.refc { display: grid; gap: 10px; align-content: start; padding: 16px 16px 16px 22px; border-radius: 14px; background: var(--white); border: 1px solid var(--line); border-left: 10px solid var(--team); min-width: 0; }
+.refc[data-reserve] { border-left-style: dashed; }
+.refc-empty { opacity: .8; }
+.refc-head { display: flex; align-items: center; gap: 12px; }
+.refc-id { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.refc-name { font: 700 24px/1.1 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+.refc-role { font-size: 13px; color: #5b5d7c; }
+.refc-state { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #eef0f6; color: #5b5d7c; white-space: nowrap; }
+.refc-state[data-on] { background: #dff5e6; color: #0b6b2e; }
+.refc-tapis { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.refc-tapis li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: #f6f7fb; border-left: 6px solid var(--team); }
+.refc-tapis li[data-held] { background: #dff5e6; }
+.refc-tapis img, .refc-tapis i { width: 32px; height: 32px; flex: none; border-radius: 8px; object-fit: contain; background: var(--white); }
+.refc-tapis i { display: grid; place-items: center; font-style: normal; font-weight: 700; color: #fff; background: var(--team); }
+.refc-tapis span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.refc-tapis form { display: contents; }
+.refc-code { font-size: 15px; }
+.refc-code .num { font-size: 20px; font-weight: 700; letter-spacing: .04em; }
+.refc-more { display: grid; gap: 6px; }
+.refc-more summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.refc-qr { display: block; margin: 6px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--white); }
+.refs-add { margin-top: 28px; }
+.refs-add h2 { margin-top: 0; }
+@media (max-width: 720px) {
+  .refc-grid { grid-template-columns: 1fr; }
+  .refs-stat { min-width: 0; flex: 1 1 140px; }
+}

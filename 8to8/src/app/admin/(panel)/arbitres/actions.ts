@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { postActions } from '@/core/api';
 import { fr } from '@/core/fr';
 import { hashCode, requireRole, sealSecret } from '@/core/session';
 import { getStore } from '@/core/store';
@@ -121,4 +122,19 @@ export async function printAllCards(form: FormData) {
   });
   revalidatePath('/admin', 'layout');
   redirect('/admin/arbitres/cartes');
+}
+
+/** Met un arbitre au tapis depuis la page Arbitres : même effet que le relais passé depuis son téléphone. */
+export async function putOnDuty(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const data = await store.load();
+  const holderId = str(form, 'holderId');
+  const teamId = str(form, 'teamId');
+  const ref = data.referees.find((r) => r.id === holderId);
+  const team = data.teams.find((t) => t.id === teamId);
+  if (!ref || !team) err(A.errGone);
+  const res = await postActions(store, { role: 'admin' }, { epoch: data.settings.epoch ?? 0, actions: [{ id: randomUUID(), at: Date.now(), device: 'back-office', kind: 'duty', teamId, holderId }] }, Date.now());
+  if (res.status !== 200) err(fr.dash.dutyBad);
+  showRow(holderId, fr.dash.dutySet(ref?.name ?? '', team?.treadmill ?? 0));
 }
