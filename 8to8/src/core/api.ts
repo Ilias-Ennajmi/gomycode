@@ -1,4 +1,4 @@
-import { covers, refereeTeamIds } from './referees';
+import { covers, onDuty, refereeTeamIds } from './referees';
 import { computeRace } from './race';
 import { parseImage } from './images';
 import { autoPublish } from './rounds';
@@ -103,6 +103,7 @@ function clean(raw: unknown, data: RaceData, known: Set<Id>, now: number): NewAc
 }
 
 type Target = Pick<Action, 'kind'> & { teamId?: Id };
+type DutyCtx = { referees: Referee[]; actions: { kind: string; teamId?: Id; holderId?: Id; voided?: boolean }[] };
 const DRAIN_MS = 3_600_000;
 
 /**
@@ -110,14 +111,18 @@ const DRAIN_MS = 3_600_000;
  * l'annulation de ceux-ci (les siens ou ceux de son binôme). Jamais un autre tapis, jamais la course entière.
  * Renvoie l'action marquée, ou `null` si elle est hors de son périmètre.
  */
-function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: number): NewAction | null {
+function scoped(a: NewAction, ref: Referee, targets: Map<Id, Target>, now: number, duty?: DutyCtx): NewAction | null {
   // Désactivé : il peut encore vider, dans l'heure, ce que son téléphone gardait d'avant. C'est signalé à l'organisateur.
   const late = !ref.active;
   if (late && !(ref.deactivatedAt && a.at <= ref.deactivatedAt && now - ref.deactivatedAt <= DRAIN_MS)) return null;
   let teamId: Id | undefined;
-  // Prendre le tapis : pour soi seulement, jamais au nom d'un autre arbitre.
+  // Prendre le tapis pour soi ; ou, si on le tient, le passer à un autre arbitre actif de ce tapis.
   if (a.kind === 'duty') {
-    if (late || a.holderId !== ref.id) return null;
+    if (late) return null;
+    if (a.holderId !== ref.id) {
+      if (!duty || onDuty(duty.referees, duty.actions, a.teamId) !== ref.id) return null;
+      if (!duty.referees.some((r) => r.id === a.holderId && r.active && covers(r, a.teamId))) return null;
+    }
     teamId = a.teamId;
   } else if (a.kind === 'reading' || a.kind === 'switch') teamId = a.teamId;
   // Pas de pause pour un arbitre : seul l'organisateur arrête un tapis.
@@ -155,7 +160,7 @@ export async function postActions(store: Store, actor: Actor | null, body: unkno
       const teamId = targets.get(c.target)?.teamId;
       if (!data.runners.some((r) => r.id === c.runnerId && r.teamId === teamId)) return bad('bad');
     }
-    const a = actor.role === 'admin' ? { ...c, refereeId: null } : scoped(c, actor.referee, targets, now);
+    const a = actor.role === 'admin' ? { ...c, refereeId: null } : scoped(c, actor.referee, targets, now, { referees: data.referees, actions: [...data.actions, ...cleaned] });
     if (!a) return bad('scope');
     known.add(a.id);
     if (!targets.has(a.id)) targets.set(a.id, a as Target);

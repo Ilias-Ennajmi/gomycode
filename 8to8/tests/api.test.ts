@@ -407,6 +407,25 @@ describe('titulaire et remplaçant', () => {
     expect((await postActions(store, SUB, { actions: [take('action-dut1', 'ref-A')] }, NOW)).status).toBe(400);
     expect((await postActions(store, SUB, { actions: [take('action-dut2', 'ref-R', 'B')] }, NOW)).status).toBe(400);
   });
+  it("l'arbitre au tapis le passe à son remplaçant, et le remplaçant le rend", async () => {
+    expect((await postActions(store, REF, { actions: [take('action-dut1', 'ref-R')] }, NOW)).status).toBe(200);
+    expect((await store.load()).actions[0]).toMatchObject({ kind: 'duty', holderId: 'ref-R', refereeId: 'ref-A' });
+    expect((await postActions(store, SUB, { actions: [take('action-dut2', 'ref-A')] }, NOW)).status).toBe(200);
+  });
+  it("une fois le relais passé, l'ancien arbitre ne peut plus le donner", async () => {
+    await postActions(store, REF, { actions: [take('action-dut1', 'ref-R')] }, NOW);
+    expect((await postActions(store, REF, { actions: [take('action-dut2', 'ref-R')] }, NOW)).status).toBe(400);
+  });
+  it("jamais à un arbitre d'un autre tapis, ni à un arbitre désactivé", async () => {
+    await store.saveReferee(referee({ id: 'ref-B', name: 'Bilal', teamId: 'B' }));
+    await store.saveReferee(referee({ id: 'ref-X', name: 'Xavier', reserve: true, active: false, sort: 2 }));
+    expect((await postActions(store, REF, { actions: [take('action-dut1', 'ref-B')] }, NOW)).status).toBe(400);
+    expect((await postActions(store, REF, { actions: [take('action-dut2', 'ref-X')] }, NOW)).status).toBe(400);
+  });
+  it('un remplaçant de secours (autre tapis principal) peut recevoir le tapis', async () => {
+    await store.saveReferee(referee({ id: 'ref-F', name: 'Fatima', teamId: 'B', extraTeamIds: ['A'], reserve: true, sort: 3 }));
+    expect((await postActions(store, REF, { actions: [take('action-dut1', 'ref-F')] }, NOW)).status).toBe(200);
+  });
   it("l'organisateur met qui il veut au tapis, même course verrouillée", async () => {
     await postActions(store, ADMIN, { actions: [{ id: 'action-strt', at: T0, device: 'd', kind: 'start' }, { id: 'action-lock', at: T0, device: 'd', kind: 'lock' }] }, NOW);
     expect((await postActions(store, ADMIN, { actions: [take('action-dut1', 'ref-R')] }, NOW)).status).toBe(200);
