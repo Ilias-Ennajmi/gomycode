@@ -92,3 +92,22 @@ export async function setCallEvery(form: FormData) {
   revalidatePath('/dashboard');
   go(form, 'ok', fr.dash.call.everySaved(min));
 }
+
+/** Change l'arbitre au tapis depuis le tableau de bord : le téléphone du nouvel arbitre sonne, l'autre passe en veille. */
+export async function setDutyFromDashboard(form: FormData) {
+  await requireRole('admin');
+  const teamId = String(form.get('teamId') ?? '');
+  const holderId = String(form.get('holderId') ?? '');
+  const store = getStore();
+  const data = await store.load();
+  const ref = data.referees.find((r) => r.id === holderId);
+  const team = data.teams.find((t) => t.id === teamId);
+  const res = await postActions(
+    store, { role: 'admin' },
+    { epoch: data.settings.epoch ?? 0, actions: [{ id: randomUUID(), at: Date.now(), device: 'back-office', kind: 'duty', teamId, holderId }] },
+    Date.now(),
+  );
+  revalidatePath('/dashboard');
+  const q = res.status === 200 && ref && team ? `ok=${encodeURIComponent(fr.dash.dutySet(ref.name, team.treadmill))}` : `err=${encodeURIComponent(fr.dash.dutyBad)}`;
+  redirect(`/dashboard?${q}#t-${teamId}`);
+}
