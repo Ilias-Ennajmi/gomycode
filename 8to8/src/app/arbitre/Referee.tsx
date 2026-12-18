@@ -60,8 +60,8 @@ type Sheet =
   | { step: 'editRunner'; teamId: Id; target: Id }
   | { step: 'editTime'; teamId: Id; target: Id; current: number }
   | { step: 'plan'; teamId: Id }
-  /** Passer le relais : d'abord « êtes-vous sûr ? », puis le QR code que le remplaçant scanne. */
-  | { step: 'handover'; teamId: Id; confirmed: boolean }
+  /** Passer le relais : on touche le nom de l'arbitre qui prend le tapis. */
+  | { step: 'handover'; teamId: Id }
   | { step: 'ask'; title: string; text: string; yes: string; danger?: boolean; onYes: () => void };
 
 const uid = () =>
@@ -452,15 +452,41 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
         setSelected(take);
         const holder = data.referees.find((r) => r.id === holderOf(take))?.name ?? null;
         const meId = data.me.id;
-        setSheet({ step: 'ask', title: T.duty.askTitle(t.treadmill), text: T.duty.askText(holder), yes: T.duty.take, onYes: () => { act({ kind: 'duty', teamId: take, holderId: meId }); setSheet(null); } });
+        setSheet({ step: 'ask', title: T.duty.askTitle(t.treadmill), text: T.duty.askText(holder), yes: T.duty.take, onYes: () => { iTook.current = take; act({ kind: 'duty', teamId: take, holderId: meId }); setSheet(null); } });
       }
     }
   }, [data, race, teams, myTeams, holderOf, act]);
   const [scanErr, setScanErr] = useState<string | null>(null);
 
-  // Le remplaçant a scanné : le relais est pris, le QR code se ferme tout seul.
+  // Qui tient chaque tapis, d'un passage à l'autre : on prévient l'arbitre qui reçoit le tapis (une sonnerie),
+  // et l'arbitre qui ne le tient plus n'a plus de saisie ouverte pour ce tapis.
+  const [dutyNote, setDutyNote] = useState<string | null>(null);
+  const iTook = useRef<Id | null>(null);
+  const prevHolders = useRef<Map<Id, Id | null> | null>(null);
   useEffect(() => {
-    if (sheet?.step === 'handover' && data?.me && holderOf(sheet.teamId) !== data.me.id) setSheet(null);
+    if (!data?.me || !race) return;
+    const meId = data.me.id;
+    const nowHolders = new Map(myTeams.map((t) => [t, holderOf(t)] as const));
+    const before = prevHolders.current;
+    prevHolders.current = nowHolders;
+    if (!before) return;
+    for (const [t, h] of nowHolders) {
+      const was = before.get(t);
+      if (was === undefined || was === h) continue;
+      const team = teams.find((x) => x.id === t);
+      if (h === meId) {
+        if (iTook.current === t) iTook.current = null;
+        else {
+          ring();
+          setSelected(t);
+          setDutyNote(T.duty.youHold(team?.treadmill ?? 0, data.referees.find((r) => r.id === was)?.name ?? null));
+        }
+      }
+    }
+  }, [data, race, myTeams, holderOf, teams]);
+  useEffect(() => {
+    if (!sheet || !data?.me || sheet.step === 'ask' || !('teamId' in sheet)) return;
+    if (['keypad', 'confirm', 'before', 'handover', 'runner'].includes(sheet.step) && holderOf(sheet.teamId) !== data.me.id) setSheet(null);
   }, [sheet, data, holderOf]);
 
   if (!data || !race) return <main className="ref ref-empty">{T.loading}</main>;
@@ -571,6 +597,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
       </header>
 
       {isAdmin && <p className="ref-banner" data-tone="info">{T.adminIntro}</p>}
+      {dutyNote && <p className="ref-banner" data-tone="info">{dutyNote} <button className="btn-link" onClick={() => setDutyNote(null)}>{fr.common.close}</button></p>}
       {scanErr && <p className="ref-banner" data-tone="bad">{scanErr} <button className="btn-link" onClick={() => setScanErr(null)}>{fr.common.close}</button></p>}
       {link === 'offline' && <p className="ref-banner" data-tone="warn">{T.offline}</p>}
       {link === 'auth' && (
@@ -662,7 +689,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
             <Standby
               team={team} R={race.teams[team.id]} current={runner(race.teams[team.id].currentRunnerId)}
               holder={refName(holderOf(team.id))} titular={me.teamId === team.id && !data.referees.find((r) => r.id === me.id)?.reserve}
-              onTake={() => ask(T.duty.askTitle(team.treadmill), T.duty.askText(refName(holderOf(team.id))), T.duty.take, () => act({ kind: 'duty', teamId: team.id, holderId: me.id }))}
+              onTake={() => ask(T.duty.askTitle(team.treadmill), T.duty.askText(refName(holderOf(team.id))), T.duty.take, () => { iTook.current = team.id; act({ kind: 'duty', teamId: team.id, holderId: me.id }); })}
             />
           )}
           {team && (!me || holderOf(team.id) === me.id) && (
@@ -679,7 +706,7 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
               }}
               // Pause d'un tapis : l'organisateur seulement. Un arbitre passe le relais à son remplaçant.
               onPause={isAdmin ? () => act({ kind: race.teams[team.id].paused ? 'resume' : 'pause', teamId: team.id }) : undefined}
-              onHandover={me && data.referees.some((r) => r.id !== me.id && r.active && (r.teamId === team.id || (r.extraTeamIds ?? []).includes(team.id))) ? () => setSheet({ step: 'handover', teamId: team.id, confirmed: false }) : undefined}
+              onHandover={me && data.referees.some((r) => r.id !== me.id && r.active && (r.teamId === team.id || (r.extraTeamIds ?? []).includes(team.id))) ? () => setSheet({ step: 'handover', teamId: team.id }) : undefined}
               onHistory={() => setSheet({ step: 'history', teamId: team.id })}
               planned={next[team.id] !== race.teams[team.id].currentRunnerId ? runnersOf(team.id).find((r) => r.id === next[team.id]) : undefined}
               onPlan={() => setSheet({ step: 'plan', teamId: team.id })}
@@ -909,23 +936,26 @@ export function Referee({ logout }: { logout: () => Promise<void> }) {
 
             {sheet.step === 'handover' && (() => {
               const t = teams.find((x) => x.id === sheet.teamId);
-              const subs = data.referees.filter((r) => r.id !== me?.id && r.active && (r.teamId === sheet.teamId || (r.extraTeamIds ?? []).includes(sheet.teamId))).map((r) => r.name).join(', ');
-              return sheet.confirmed ? (
+              const subs = data.referees
+                .filter((r) => r.id !== me?.id && r.active && (r.teamId === sheet.teamId || (r.extraTeamIds ?? []).includes(sheet.teamId)))
+                .sort((a, b) => Number(!b.reserve) - Number(!a.reserve) || a.sort - b.sort);
+              return (
                 <>
-                  <SheetHead title={T.duty.qrTitle} sub={t ? `${fr.common.treadmill} ${t.treadmill} · ${t.name}` : undefined} onClose={() => setSheet(null)} />
-                  <img className="handover-qr" src={`/qr?relais=${encodeURIComponent(sheet.teamId)}`} alt={T.duty.qrTitle} width={260} height={260} />
-                  <p className="sheet-text">{T.duty.qrText(subs)}</p>
-                  <p className="sheet-text muted">{T.duty.qrWait}</p>
-                  <div className="sheet-actions"><button className="btn btn-ghost" onClick={() => setSheet(null)}>{fr.common.cancel}</button></div>
-                </>
-              ) : (
-                <>
-                  <SheetHead title={T.duty.handAsk(t?.treadmill ?? 0)} onClose={() => setSheet(null)} />
-                  <p className="sheet-text">{T.duty.handText(subs)}</p>
-                  <div className="sheet-actions">
-                    <button className="btn btn-ghost" onClick={() => setSheet(null)}>{fr.common.cancel}</button>
-                    <button className="btn btn-accent" onClick={() => setSheet({ ...sheet, confirmed: true })}>{T.duty.handYes}</button>
+                  <SheetHead title={T.duty.handWho(t?.treadmill ?? 0)} sub={t ? t.name : undefined} onClose={() => setSheet(null)} />
+                  <p className="sheet-text">{T.duty.handPick}</p>
+                  <div className="handover-list">
+                    {subs.map((r) => (
+                      <button key={r.id} className="btn btn-accent btn-big handover-pick" onClick={() => {
+                        act({ kind: 'duty', teamId: sheet.teamId, holderId: r.id });
+                        setSheet(null);
+                        setDutyNote(T.duty.gave(r.name, t?.treadmill ?? 0));
+                      }}>
+                        <span>{r.name}</span>
+                        <small>{r.teamId === sheet.teamId && !r.reserve ? T.duty.tagTitular : T.duty.tagReserve}</small>
+                      </button>
+                    ))}
                   </div>
+                  <div className="sheet-actions"><button className="btn btn-ghost" onClick={() => setSheet(null)}>{fr.common.cancel}</button></div>
                 </>
               );
             })()}

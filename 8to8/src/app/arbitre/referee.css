@@ -414,4 +414,6 @@
 .panel-standby .standby p { margin: 0; }
 .standby-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--team) 18%, transparent); font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
 .ref-tab-standby { font-size: .72rem; opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
-.handover-qr { display: block; margin: 8px auto; width: min(260px, 70vw); height: auto; background: #fff; padding: 10px; border-radius: 16px; }
+.handover-list { display: grid; gap: 10px; margin: 8px 0 4px; }
+.handover-pick { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
+.handover-pick small { font-size: 13px; font-weight: 600; text-transform: none; opacity: .8; }
