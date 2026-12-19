@@ -3,9 +3,10 @@ import { requireRole } from '@/core/session';
 import Link from 'next/link';
 import { fr } from '@/core/fr';
 import { Flash, type FlashParams } from '../../Flash';
+import { podiumPhase, type PodiumPhase } from '@/core/podium';
 import { computeRace } from '@/core/race';
 import { getStore } from '@/core/store';
-import { backToLive, clearBanner, forceMedia, forceWidget, saveRotation, sendBanner, startPodium, stopPodium } from './actions';
+import { backToLive, clearBanner, forceMedia, forceWidget, saveRotation, sendBanner, jumpPodium, startPodium, stopPodium } from './actions';
 import { SubmitButton } from '../../Tools';
 
 const R = fr.regie;
@@ -78,7 +79,14 @@ export default async function Regie({ searchParams }: { searchParams: FlashParam
       <div className="card">
         <p className="muted">{s.podiumAt ? R.podiumOn : R.podiumNote}</p>
         {s.podiumAt
-          ? <form action={stopPodium}><button className="b b-line">{R.podiumStop}</button></form>
+          ? (
+            <div className="podium-jump">
+              {(['podium', 'winner', 'ranking'] as PodiumPhase[]).map((ph) => (
+                <form key={ph} action={jumpPodium}><input type="hidden" name="phase" value={ph} /><button className={podiumPhase(s.podiumAt, now) === ph ? 'b b-main' : 'b b-line'}>{R.podiumJump[ph]}</button></form>
+              ))}
+              <form action={stopPodium}><button className="b b-text">{R.podiumStop}</button></form>
+            </div>
+          )
           : <form action={startPodium}><button className="b b-main" disabled={!finished}>{R.podiumStart}</button></form>}
       </div>
     </>

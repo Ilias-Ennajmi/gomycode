@@ -4,7 +4,10 @@ import { formatDuration, formatHm, formatKm, formatPace } from '@/core/km';
 import { Flash, type FlashParams } from '../admin/Flash';
 import { addAdjustment, setDutyFromDashboard } from './actions';
 import { ConfirmSubmit } from '../admin/Tools';
+import { podiumPhase, type PodiumPhase } from '@/core/podium';
+import { pendingActions } from '@/core/publish';
 import { covers, onDuty } from '@/core/referees';
+import { jumpPodium, startPodium, stopPodium } from '../admin/(panel)/regie/actions';
 import { Alarm } from './Alarm';
 import { AutoRefresh } from './AutoRefresh';
 import { Balance } from './Balance';
@@ -23,6 +26,8 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
   const from = race.startedAt ?? data.settings.startAt;
   const elapsed = race.startedAt === null ? 0 : Math.min(now, race.endAt) - race.startedAt;
   const combined = d.teams.reduce((n, t) => n + Math.max(0, t.totalDam), 0);
+  const pending = Object.values(pendingActions(data.actions)).reduce((n, l) => n + l.length, 0);
+  const podiumAt = data.settings.screen.podiumAt;
   const name = (id: string | null) => {
     const r = id ? d.runnerById.get(id) : undefined;
     return r ? `${r.firstName} ${r.lastName}` : '—';
@@ -61,6 +66,25 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
       <h1>{D.title}</h1>
       <Flash {...flash} />
       <Alarm items={d.alarms} />
+      {race.status === 'finished' && (
+        <section className="card end-panel" id="fin">
+          <h2>{D.end.heading}</h2>
+          <ol>
+            <li data-done={pending === 0}>{pending === 0 ? D.end.published : D.end.pending(pending)}</li>
+            <li data-done={podiumAt !== null}>{podiumAt === null ? D.end.screenWaiting : D.end.screenOn}</li>
+          </ol>
+          {podiumAt === null
+            ? <form action={startPodium}><input type="hidden" name="back" value="dash" />{pending > 0 ? <button className="b b-main" disabled>{fr.regie.podiumStart}</button> : <ConfirmSubmit label={fr.regie.podiumStart} question={D.end.ask(d.teams[0]?.team.name ?? '—')} className="b b-main" />}</form>
+            : (
+              <div className="podium-jump">
+                {(['podium', 'winner', 'ranking'] as PodiumPhase[]).map((ph) => (
+                  <form key={ph} action={jumpPodium}><input type="hidden" name="back" value="dash" /><input type="hidden" name="phase" value={ph} /><button className={podiumPhase(podiumAt, now) === ph ? 'b b-main' : 'b b-line'}>{fr.regie.podiumJump[ph]}</button></form>
+                ))}
+                <form action={stopPodium}><input type="hidden" name="back" value="dash" /><button className="b b-text">{fr.regie.podiumStop}</button></form>
+              </div>
+            )}
+        </section>
+      )}
       <CallPanel settings={data.settings} started={race.startedAt !== null} now={now} back="/dashboard" />
 
       <div className="tiles">

@@ -333,6 +333,40 @@
 .podium-step[data-place='2'] .podium-block { height: 210px; background: linear-gradient(#f1f3ff, #b8bfdc); }
 .podium-step[data-place='3'] .podium-block { height: 150px; background: linear-gradient(#ffc38a, #d9803b); }
 
+/* En attente des résultats, entre la fin et le podium. */
+.awaiting { grid-template-rows: none; align-content: center; gap: 26px; text-align: center; }
+.awaiting-mark { display: flex; align-items: baseline; gap: 22px; font: italic 800 300px/0.9 var(--display); animation: await-in 900ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.awaiting-mark em { font-size: 130px; color: var(--volt); }
+.awaiting h2 { margin: 0; font-size: 150px; color: var(--volt); animation: await-in 900ms 150ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.awaiting p { margin: 0; font: 700 58px/1 var(--display); letter-spacing: 3px; text-transform: uppercase; display: flex; align-items: baseline; }
+.awaiting p i { width: 14px; height: 14px; margin-left: 12px; border-radius: 50%; background: var(--volt); animation: await-dot 1.2s infinite both; }
+.awaiting p i:nth-child(2) { animation-delay: 0.2s; }
+.awaiting p i:nth-child(3) { animation-delay: 0.4s; }
+.awaiting small { font: 600 38px/1 var(--display); letter-spacing: 6px; text-transform: uppercase; opacity: 0.6; margin-top: 18px; }
+@keyframes await-in { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes await-dot { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+/* L'équipe gagnante, seule. */
+.podium-winner { grid-template-columns: 860px 1fr; grid-template-rows: none; justify-items: stretch; background: #050505; overflow: hidden; }
+.winner-side { display: grid; place-items: center; padding-right: 120px; background: var(--volt); clip-path: polygon(0 0, 100% 0, 74% 100%, 0 100%); animation: winner-wipe 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.winner-logo { width: 520px; height: 520px; object-fit: cover; border-radius: 48px; box-shadow: 0 50px 110px rgb(0 0 0 / 0.5); animation: winner-pop 800ms 250ms cubic-bezier(0.2, 1.2, 0.3, 1) both; }
+.winner-logo.logo-none { display: grid; place-items: center; font: 800 300px/1 var(--display); color: var(--white); }
+.winner-text { align-self: center; padding: 0 90px 0 10px; display: grid; gap: 30px; animation: winner-in 800ms 350ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.winner-tag { font: 800 44px/1 var(--display); letter-spacing: 14px; color: var(--volt); }
+.winner-text > b { font: italic 800 190px/0.92 var(--display); text-transform: uppercase; overflow-wrap: anywhere; padding-bottom: 30px; border-bottom: 3px solid rgb(255 255 255 / 0.18); }
+.winner-text > b[data-long] { font-size: 124px; }
+.winner-stats { display: flex; gap: 80px; }
+.winner-stats p { margin: 0; display: grid; gap: 8px; }
+.winner-stats strong { font: 800 100px/1 var(--display); color: var(--volt); }
+.winner-stats span { font: 500 30px/1 var(--display); letter-spacing: 2px; opacity: 0.7; }
+.winner-next { display: flex; gap: 18px; flex-wrap: wrap; }
+.winner-next span { display: flex; align-items: center; gap: 14px; padding: 10px 24px 10px 10px; border-radius: 16px; background: rgb(255 255 255 / 0.09); font: 700 36px/1 var(--display); text-transform: uppercase; }
+.winner-next-logo { width: 60px; height: 60px; object-fit: cover; border-radius: 10px; }
+.winner-next-logo.logo-none { display: grid; place-items: center; font-size: 34px; }
+@keyframes winner-wipe { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes winner-pop { from { transform: scale(0.6) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes winner-in { from { transform: translateX(80px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* Classement final, après le podium. */
 .podium-final { display: grid; grid-template-columns: 760px 1fr; grid-template-rows: none; gap: 48px; padding: 10px 72px 60px; justify-items: stretch; }
 .final-winner { border-radius: 36px; outline: 2px solid rgb(255 255 255 / 0.35); background: linear-gradient(180deg, rgb(0 0 40 / 0.2), rgb(0 0 40 / 0.6)), linear-gradient(160deg, var(--team), color-mix(in srgb, var(--team) 45%, var(--navy-deep))); display: grid; justify-items: center; align-content: center; gap: 16px; box-shadow: 0 40px 90px rgb(0 0 0 / 0.4); }
@@ -343,6 +377,8 @@
 .final-list { display: flex; flex-direction: column; gap: 14px; }
 .final-list h2 { margin: 0 0 6px; font: 800 58px/1 var(--display); letter-spacing: 4px; font-style: normal; }
 .final-row { display: grid; grid-template-columns: 70px 92px 1fr auto 150px; align-items: center; gap: 22px; background: rgb(255 255 255 / 0.07); border-radius: 18px; padding: 10px 26px 10px 18px; font-family: var(--display); font-weight: 700; }
+@keyframes final-row { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
+.final-row { animation: final-row 600ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 .final-row[data-first] { background: rgb(255 230 0 / 0.16); outline: 3px solid var(--volt); }
 .final-row i { font-size: 56px; font-style: normal; color: var(--volt); text-align: center; }
 .final-row-logo { width: 92px; height: 92px; object-fit: cover; border-radius: 12px; }
@@ -352,7 +388,7 @@
 .final-row em { font-size: 30px; font-style: normal; opacity: 0.7; text-align: right; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rot, .moment, .final span { animation: none; }
+  .rot, .moment, .final span, .final-row, .awaiting-mark, .awaiting h2, .winner-side, .winner-logo, .winner-text { animation: none; }
   .podium-step { transition: none; }
 }
 

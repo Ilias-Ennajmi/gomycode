@@ -1,9 +1,10 @@
 import { requireRole } from '@/core/session';
 import { fr } from '@/core/fr';
 import { Flash, type FlashParams } from '../../Flash';
+import { podiumPhase, type PodiumPhase } from '@/core/podium';
 import { computeRace } from '@/core/race';
 import { getStore } from '@/core/store';
-import { backToLive, clearBanner, forceMedia, forceWidget, sendBanner, startPodium, stopPodium } from '../regie/actions';
+import { backToLive, clearBanner, forceMedia, forceWidget, sendBanner, jumpPodium, startPodium, stopPodium } from '../regie/actions';
 
 const R = fr.regie;
 const W = fr.screen.w;
@@ -80,7 +81,14 @@ export default async function Telecommande({ searchParams }: { searchParams: Fla
 
       <h2>{R.podium}</h2>
       {s.podiumAt
-        ? <form action={stopPodium}><Back /><button className="remote-btn">{R.podiumStop}</button></form>
+        ? (
+          <>
+            {(['podium', 'winner', 'ranking'] as PodiumPhase[]).map((ph) => (
+              <form key={ph} action={jumpPodium}><Back /><input type="hidden" name="phase" value={ph} /><button className="remote-btn" data-on={podiumPhase(s.podiumAt, now) === ph}>{R.podiumJump[ph]}</button></form>
+            ))}
+            <form action={stopPodium}><Back /><button className="remote-btn">{R.podiumStop}</button></form>
+          </>
+        )
         : <form action={startPodium}><Back /><button className="remote-btn" data-on="true" disabled={!finished}>{R.podiumStart}</button></form>}
       {!finished && !s.podiumAt && <p className="muted">{R.podiumNote}</p>}
     </div>

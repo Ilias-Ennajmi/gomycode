@@ -3,15 +3,21 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fr } from '@/core/fr';
+import { podiumAtFor, type PodiumPhase } from '@/core/podium';
 import { pendingActions } from '@/core/publish';
 import { computeRace } from '@/core/race';
 import { requireRole } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { ScreenState, WidgetKey } from '@/core/types';
 
+function backOf(form?: FormData): string {
+  const b = form?.get('back');
+  return b === 'remote' ? '/admin/telecommande' : b === 'dash' ? '/dashboard' : '/admin/regie';
+}
+
 /** La télécommande et la régie partagent les mêmes actions : chacune revient sur sa page. */
 async function update(change: (s: ScreenState) => ScreenState, form?: FormData): Promise<never> {
-  const back = form?.get('back') === 'remote' ? '/admin/telecommande' : '/admin/regie';
+  const back = backOf(form);
   await requireRole('admin');
   const store = getStore();
   const { settings } = await store.load();
@@ -61,12 +67,18 @@ export async function startPodium(form: FormData) {
   const finished = computeRace(data.settings, data.teams, data.actions, Date.now()).status === 'finished';
   // Le podium montre le classement publié : il ne part pas tant qu'un relevé attend.
   if (finished && Object.values(pendingActions(data.actions)).some((l) => l.length > 0)) {
-    const back = form.get('back') === 'remote' ? '/admin/telecommande' : '/admin/regie';
-    redirect(`${back}?err=${encodeURIComponent(fr.rehearsal.podiumPending)}`);
+    redirect(`${backOf(form)}?err=${encodeURIComponent(fr.rehearsal.podiumPending)}`);
   }
-  await update((s) => (finished ? { ...s, podiumAt: Date.now() + 1500, forced: null } : s), form);
+  await update((s) => (finished ? { ...s, podiumAt: podiumAtFor('podium', Date.now()), forced: null } : s), form);
 }
 
 export async function stopPodium(form: FormData) {
   await update((s) => ({ ...s, podiumAt: null }), form);
+}
+
+/** Saute à un visuel de la cérémonie déjà lancée : podium, équipe gagnante ou classement général. */
+export async function jumpPodium(form: FormData) {
+  const phase = String(form.get('phase')) as PodiumPhase;
+  if (phase !== 'podium' && phase !== 'winner' && phase !== 'ranking') return update((s) => s, form);
+  await update((s) => (s.podiumAt === null ? s : { ...s, podiumAt: podiumAtFor(phase, Date.now()) }), form);
 }

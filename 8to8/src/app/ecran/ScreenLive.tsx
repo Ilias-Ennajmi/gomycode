@@ -2,7 +2,7 @@
 
 import { useNow, usePoll } from '@/client/usePoll';
 import type { PublicSnapshot } from '@/core/snapshot';
-import { Arrivals, Banner, FinalCountdown, FullMedia, Moments, Podium } from './Overlays';
+import { Arrivals, Awaiting, Banner, FinalCountdown, FullMedia, Moments, Podium } from './Overlays';
 import { Rotator } from './Rotator';
 import { Screen } from './Screen';
 
@@ -20,6 +20,7 @@ export function ScreenLive() {
           <Moments snapshot={data} />
           <FullMedia snapshot={data} />
           <FinalCountdown snapshot={data} now={now} />
+          <Awaiting snapshot={data} now={now} />
           <Podium snapshot={data} now={now} />
         </>
       )}

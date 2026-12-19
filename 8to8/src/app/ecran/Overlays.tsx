@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fr } from '@/core/fr';
-import { formatKm } from '@/core/km';
+import { formatKm, formatPace } from '@/core/km';
+import { podiumPhase, podiumStep } from '@/core/podium';
 import type { PublicSnapshot } from '@/core/snapshot';
 import { freshMoments, type Moment } from '@/core/stats';
 import { clock } from '@/client/clock';
@@ -126,8 +127,6 @@ export function FullMedia({ snapshot }: { snapshot: PublicSnapshot }) {
   );
 }
 
-const STEP_MS = 4000;
-
 function confetti(canvas: HTMLCanvasElement, colors: string[]) {
   const ctx = canvas.getContext('2d');
   if (!ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
@@ -166,28 +165,64 @@ function TeamLogo({ t, className }: { t: PublicSnapshot['teams'][number]; classN
     : <span className={`${className} logo-none`} style={{ background: t.color }}>{t.name.slice(0, 1)}</span>;
 }
 
-/** Après le vainqueur, le podium reste douze secondes, puis laisse place au classement final. */
-const FINAL_AFTER_MS = 3 * STEP_MS + 12_000;
+/** Entre la fin de la course et le lancement du podium : l'écran masque le classement pendant la validation. */
+export function Awaiting({ snapshot, now }: { snapshot: PublicSnapshot; now: number }) {
+  const s = snapshot.settings;
+  if (snapshot.startedAt === null || now < s.endAt || s.screen.podiumAt !== null || s.screen.forced?.kind === 'media') return null;
+  return (
+    <div className="podium awaiting" role="status">
+      <div className="awaiting-mark" aria-hidden><span>8</span><em>to</em><span>8</span></div>
+      <h2>{fr.screen.raceOver}</h2>
+      <p>{fr.screen.resultsSoon}<i /><i /><i /></p>
+      <small>{fr.screen.thanks}</small>
+    </div>
+  );
+}
 
 /**
- * Podium : troisième, deuxième, puis le vainqueur, à quatre secondes d'intervalle, chacun avec son logo.
- * Ensuite le classement final : le vainqueur à gauche, toutes les équipes à droite avec l'écart au premier.
+ * Cérémonie, dans l'ordre : le podium (troisième, deuxième, vainqueur), l'équipe gagnante seule,
+ * puis le classement général qui reste à l'écran.
  */
 export function Podium({ snapshot, now }: { snapshot: PublicSnapshot; now: number }) {
   const at = snapshot.settings.screen.podiumAt;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const step = at === null ? -1 : Math.min(3, Math.floor((now - at) / STEP_MS) + 1);
-  const final = at !== null && now - at >= FINAL_AFTER_MS;
+  const phase = podiumPhase(at, now);
+  const step = at === null ? 0 : podiumStep(at, now);
   const top = snapshot.teams.slice(0, 3);
   const winner = top[0];
+  const burst = phase === 'winner' ? 'winner' : phase === 'podium' && step >= 3 ? 'podium' : null;
 
   useEffect(() => {
-    if (step < 3 || final || !canvas.current || !winner) return;
+    if (!burst || !canvas.current || !winner) return;
     return confetti(canvas.current, [winner.color, '#ffe600', '#ffffff']);
-  }, [step, final, winner?.id, winner?.color, winner]);
+  }, [burst, winner?.id, winner?.color, winner]);
 
-  if (at === null || top.length === 0) return null;
-  if (final) {
+  if (phase === null || !winner) return null;
+  if (phase === 'winner') {
+    const raceMs = snapshot.settings.endAt - (snapshot.startedAt ?? snapshot.settings.startAt);
+    const lead = top[1] ? winner.totalDam - top[1].totalDam : 0;
+    return (
+      <div className="podium podium-winner">
+        <div className="winner-side"><TeamLogo t={winner} className="winner-logo" /></div>
+        <section className="winner-text">
+          <span className="winner-tag">{fr.screen.champions}</span>
+          <b data-long={winner.name.length > 12 || undefined}>{winner.name}</b>
+          <div className="winner-stats">
+            <p><strong className="num">{formatKm(winner.totalDam)}</strong><span>{fr.screen.statKm}</span></p>
+            <p><strong className="num">{formatPace(winner.totalDam, raceMs).replace(' /km', '')}</strong><span>{fr.screen.statPace}</span></p>
+            {lead > 0 && <p><strong className="num">+{formatKm(lead)}</strong><span>{fr.screen.statLead}</span></p>}
+          </div>
+          <div className="winner-next">
+            {top.slice(1).map((t) => (
+              <span key={t.id}><TeamLogo t={t} className="winner-next-logo" />{t.rank}. {t.name}</span>
+            ))}
+          </div>
+        </section>
+        <canvas ref={canvas} width={1920} height={1080} />
+      </div>
+    );
+  }
+  if (phase === 'ranking') {
     return (
       <div className="podium podium-final">
         <section className="final-winner" style={{ '--team': winner.color } as React.CSSProperties}>
@@ -198,8 +233,8 @@ export function Podium({ snapshot, now }: { snapshot: PublicSnapshot; now: numbe
         </section>
         <section className="final-list">
           <h2>{fr.screen.finalRanking}</h2>
-          {snapshot.teams.map((t) => (
-            <div key={t.id} className="final-row" data-first={t.id === winner.id || undefined}>
+          {snapshot.teams.map((t, i) => (
+            <div key={t.id} className="final-row" data-first={t.id === winner.id || undefined} style={{ animationDelay: `${i * 120}ms` }}>
               <i className="num">{t.rank}</i>
               <TeamLogo t={t} className="final-row-logo" />
               <b>{t.name}</b>
