@@ -330,7 +330,7 @@ export const fr = {
       blockTitular: 'Arbitres principaux', blockReserve: 'Remplaçants',
       statTitular: 'Tapis avec arbitre principal', statReserve: 'Remplaçants', statOnDuty: 'Tapis tenus maintenant',
       onDuty: 'au tapis', standby: 'en veille', putOn: 'Mettre au tapis',
-      showQr: 'QR code de connexion', edit: 'Modifier',
+      showQr: 'Se connecter par QR code', qrHow: "L'arbitre scanne ce QR avec l'appareil photo de son téléphone : il est connecté sur son tapis, sans taper de code.", edit: 'Modifier',
       noTitular: 'Pas d’arbitre principal', noReserve: 'Aucun remplaçant pour l’instant.',
       addTitle: 'Ajouter un arbitre', addNote: 'Les tapis couverts en plus (remplaçant de plusieurs tapis) se règlent ensuite dans « Modifier ».',
     },

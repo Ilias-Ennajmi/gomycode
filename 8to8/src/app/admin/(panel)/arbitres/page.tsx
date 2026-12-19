@@ -130,9 +130,10 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
         </form>
         <div className="refc-more">
           {code && (
-            <details>
-              <summary>{A.showQr}</summary>
-              <img className="refc-qr" src={`/qr?arbitre=${code}`} alt={`QR ${r.name}`} width={160} height={160} />
+            <details className="refc-qrbox">
+              <summary className="b b-line">▦ {A.showQr}</summary>
+              <img className="refc-qr" src={`/qr?arbitre=${code}`} alt={`QR ${r.name}`} width={240} height={240} loading="lazy" />
+              <small className="muted">{A.qrHow}</small>
             </details>
           )}
           <details>

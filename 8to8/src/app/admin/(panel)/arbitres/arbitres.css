@@ -39,3 +39,8 @@
 .refc-swap label { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
 .refc-swap select { width: 100%; min-height: 44px; }
 .refc-swap .b { min-height: 44px; }
+
+.refc-qrbox > summary { list-style: none; justify-content: center; min-height: 44px; }
+.refc-qrbox > summary::-webkit-details-marker { display: none; }
+.refc-qrbox .refc-qr { margin: 10px auto 6px; width: 240px; height: 240px; }
+.refc-qrbox small { display: block; text-align: center; }
