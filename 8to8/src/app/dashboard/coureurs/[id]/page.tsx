@@ -19,7 +19,9 @@ export default async function CoureurJournal({ params }: { params: Promise<{ id:
   const runner = data.runners.find((r) => r.id === id);
   if (!runner) notFound();
   const team = data.teams.find((t) => t.id === runner.teamId);
-  const stints = (race.teams[runner.teamId]?.stints ?? []).filter((s) => s.runnerId === id);
+  const stints = (race.teams[runner.teamId]?.stints ?? []).filter((s) => s.runnerId === id)
+    // Avant le départ de 8 h (choix du premier coureur) : ni relais, ni anomalie.
+    .filter((s) => s.endAt === null || s.endAt > (race.startedAt ?? data.settings.startAt));
   const min = minStintMs(data.settings);
   const free = stintRuleEndsAt(data.settings);
   const totalMs = stints.reduce((n, s) => n + s.runMs, 0);

@@ -20,7 +20,10 @@ export default async function Coureurs() {
   const minStint = minStintMs(data.settings);
   // Un passage de moins de dix secondes est une erreur de saisie probable : signalé, et hors de la moyenne.
   const real = new Map<string, { n: number; ms: number; glitch: number }>();
+  const raceStart = race.startedAt ?? data.settings.startAt;
   for (const T of Object.values(race.teams)) for (const x of T.stints) {
+    // Avant le départ de 8 h (choix du premier coureur) : ni relais, ni anomalie.
+    if (x.endAt !== null && x.endAt <= raceStart) continue;
     const e = real.get(x.runnerId) ?? { n: 0, ms: 0, glitch: 0 };
     if (x.endAt !== null && x.runMs < GLITCH_MS) e.glitch += 1; else { e.n += 1; e.ms += x.runMs; }
     real.set(x.runnerId, e);
