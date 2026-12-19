@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fr } from '@/core/fr';
 import { formatDuration, formatKm, formatPace } from '@/core/km';
+import { computeRace } from '@/core/race';
 import { requireRole } from '@/core/session';
 import { minStintMs, stintRuleEndsAt } from '@/core/stats';
 import { formatClock } from '@/core/time';
@@ -15,7 +16,9 @@ export default async function CoureurJournal({ params }: { params: Promise<{ id:
   await requireRole('admin');
   const { id } = await params;
   if (!RUNNER_ID.test(id)) notFound();
-  const { data, race } = await loadPublished();
+  const { data, now } = await loadPublished();
+  // Page d'organisation : la course en direct, corrections et annulations comprises, sans attendre la publication.
+  const race = computeRace(data.settings, data.teams, data.actions, now);
   const runner = data.runners.find((r) => r.id === id);
   if (!runner) notFound();
   const team = data.teams.find((t) => t.id === runner.teamId);

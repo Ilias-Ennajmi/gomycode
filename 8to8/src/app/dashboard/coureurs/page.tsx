@@ -3,6 +3,7 @@ import { fr } from '@/core/fr';
 import { formatDuration, formatKm } from '@/core/km';
 import { publicUrl } from '@/core/origin';
 import { phoneLinks } from '@/core/phone';
+import { computeRace } from '@/core/race';
 import { requireRole } from '@/core/session';
 import { minStintMs, runnerStats } from '@/core/stats';
 import { loadPublished } from '../../results';
@@ -13,7 +14,7 @@ const GLITCH_MS = 10_000;
 /** Les pages de résultat des coureurs, avec un envoi WhatsApp tout prêt pour chacun. */
 export default async function Coureurs() {
   await requireRole('admin');
-  const { data, race } = await loadPublished();
+  const { data, race, now } = await loadPublished();
   const h = await headers();
   const done = race.status === 'finished';
   const stats = new Map(runnerStats(race, data.runners).map((s) => [s.runnerId, s]));
@@ -21,7 +22,9 @@ export default async function Coureurs() {
   // Un passage de moins de dix secondes est une erreur de saisie probable : signalé, et hors de la moyenne.
   const real = new Map<string, { n: number; ms: number; glitch: number }>();
   const raceStart = race.startedAt ?? data.settings.startAt;
-  for (const T of Object.values(race.teams)) for (const x of T.stints) {
+  // Temps et relais : la course en direct, corrections et annulations comprises, sans attendre la publication.
+  const live = computeRace(data.settings, data.teams, data.actions, now);
+  for (const T of Object.values(live.teams)) for (const x of T.stints) {
     // Avant le départ de 8 h (choix du premier coureur) : ni relais, ni anomalie.
     if (x.endAt !== null && x.endAt <= raceStart) continue;
     const e = real.get(x.runnerId) ?? { n: 0, ms: 0, glitch: 0 };
@@ -57,7 +60,7 @@ export default async function Coureurs() {
                   <tr key={r.id}>
                     <td className="strong">{r.firstName} {r.lastName}</td>
                     <td className="r num">{formatKm(dam)} km</td>
-                    <td className="r num strong">{st && st.runMs > 0 ? formatDuration(st.runMs) : '—'}</td>
+                    <td className="r num strong">{re && re.ms > 0 ? formatDuration(re.ms) : '—'}</td>
                     <td className="r num">{re?.n || '—'}{re && re.glitch > 0 && <span className="glitch" title={S.glitchTitle}> ⚑ {S.glitch(re.glitch)}</span>}</td>
                     <td className="r num strong" style={short ? { color: '#c62828' } : undefined} title={short ? S.avgShort : undefined}>{avg === null ? '—' : `${formatDuration(avg)}${short ? ' ⚠' : ''}`}</td>
                     <td className="r share-acts">
