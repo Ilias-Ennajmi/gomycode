@@ -49,7 +49,7 @@ export default async function Coureurs() {
                     <td className="r num">{st?.stints || '—'}</td>
                     <td className="r num strong" style={short ? { color: '#c62828' } : undefined} title={short ? S.avgShort : undefined}>{avg === null ? '—' : `${formatDuration(avg)}${short ? ' ⚠' : ''}`}</td>
                     <td className="r share-acts">
-                      <a className="b b-line" href={`/coureur/${r.id}`} target="_blank" rel="noopener">{S.open}</a>
+                      <a className="b b-line" href={`/dashboard/coureurs/${r.id}`}>{S.open}</a>
                       {links ? <a className="b" href={links.whatsapp} target="_blank" rel="noopener">{S.send}</a> : <span className="muted">{S.noPhone}</span>}
                     </td>
                   </tr>
