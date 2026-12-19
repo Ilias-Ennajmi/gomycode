@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { fr } from '@/core/fr';
-import { formatKm } from '@/core/km';
+import { formatDuration, formatKm } from '@/core/km';
 import { publicUrl } from '@/core/origin';
 import { phoneLinks } from '@/core/phone';
 import { requireRole } from '@/core/session';
@@ -30,15 +30,19 @@ export default async function Coureurs() {
         <section key={t.id} className="card table-wrap">
           <h2><i className="dot" style={{ background: t.color }} /> {fr.common.treadmill} {t.treadmill} · {t.name}</h2>
           <table>
+            <thead><tr><th>{S.colRunner}</th><th className="r">{S.colKm}</th><th className="r">{S.colTime}</th><th className="r">{S.colStints}</th><th /></tr></thead>
             <tbody>
               {data.runners.filter((r) => r.teamId === t.id && !r.archived).sort((a, b) => a.sort - b.sort).map((r) => {
-                const dam = stats.get(r.id)?.dam ?? 0;
+                const st = stats.get(r.id);
+                const dam = st?.dam ?? 0;
                 const url = publicUrl(h, `/coureur/${r.id}`) ?? `/coureur/${r.id}`;
                 const links = phoneLinks(r.phone, S.message(r.firstName, formatKm(dam), url));
                 return (
                   <tr key={r.id}>
                     <td className="strong">{r.firstName} {r.lastName}</td>
                     <td className="r num">{formatKm(dam)} km</td>
+                    <td className="r num strong">{st && st.runMs > 0 ? formatDuration(st.runMs) : '—'}</td>
+                    <td className="r num">{st?.stints || '—'}</td>
                     <td className="r share-acts">
                       <a className="b b-line" href={`/coureur/${r.id}`} target="_blank" rel="noopener">{S.open}</a>
                       {links ? <a className="b" href={links.whatsapp} target="_blank" rel="noopener">{S.send}</a> : <span className="muted">{S.noPhone}</span>}

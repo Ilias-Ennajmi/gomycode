@@ -598,7 +598,7 @@ export const fr = {
     stints: (n: number) => (n === 1 ? '1 relais' : `${n} relais`),
     thanks: 'Merci pour ces 12 heures. Rendez-vous l’an prochain !',
     runnersNav: 'Coureurs',
-    runnersTitle: 'Résultats des coureurs',
+    colRunner: 'Coureur', colKm: 'Distance', colTime: 'Temps couru', colStints: 'Relais', runnersTitle: 'Résultats des coureurs',
     runnersIntro: "Chaque coureur a sa page de résultat et son image. Envoyez-lui le lien par WhatsApp après la course : le message est déjà écrit.",
     runnersNotYet: 'Les pages des coureurs s’ouvrent à la fin de la course. Vous pouvez déjà préparer les envois.',
     open: 'Voir',
