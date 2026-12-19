@@ -22,6 +22,8 @@ export default async function CoureurJournal({ params }: { params: Promise<{ id:
   const stints = (race.teams[runner.teamId]?.stints ?? []).filter((s) => s.runnerId === id)
     // Avant le départ de 8 h (choix du premier coureur) : ni relais, ni anomalie.
     .filter((s) => s.endAt === null || s.endAt > (race.startedAt ?? data.settings.startAt));
+  // Rien ne compte avant le départ : un premier coureur choisi la veille est « monté » à l'heure du départ.
+  const raceStart = race.startedAt ?? data.settings.startAt;
   const min = minStintMs(data.settings);
   const free = stintRuleEndsAt(data.settings);
   const totalMs = stints.reduce((n, s) => n + s.runMs, 0);
@@ -55,7 +57,7 @@ export default async function CoureurJournal({ params }: { params: Promise<{ id:
               {stints.map((s, i) => (
                 <tr key={s.startAt} style={isGlitch(s) ? { background: '#fff6e5' } : undefined}>
                   <td className="num">{i + 1}</td>
-                  <td className="num strong">{formatClock(s.startAt)}</td>
+                  <td className="num strong">{formatClock(Math.max(s.startAt, raceStart))}</td>
                   <td className="num">{s.endAt === null ? S.logRunning : formatClock(s.endAt)}</td>
                   <td className="r num strong" style={isGlitch(s) ? { color: '#b26a00' } : isShort(s) ? { color: '#c62828' } : undefined}>{formatDuration(s.runMs)}{isGlitch(s) ? ' ⚑' : isShort(s) ? ' ⚠' : ''}</td>
                   <td className="r num">{formatKm(s.dam)} km</td>
