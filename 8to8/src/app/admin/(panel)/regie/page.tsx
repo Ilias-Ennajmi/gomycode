@@ -14,7 +14,7 @@ const W = fr.screen.w;
 
 export default async function Regie({ searchParams }: { searchParams: FlashParams }) {
   // Chaque page vérifie elle-même : le contrôle du gabarit ne protège pas toutes les requêtes.
-  await requireRole('admin');
+  await requireRole('admin', '/admin/regie');
   const flash = await searchParams;
   const data = await getStore().load();
   const s = data.settings.screen;

@@ -69,8 +69,16 @@ export async function hasRole(role: Role): Promise<boolean> {
   return r === 'admin' || (r !== null && r === role);
 }
 
-export async function requireRole(role: Role): Promise<void> {
-  if (!(await hasRole(role))) redirect(LOGIN[role]);
+/** Une adresse interne de l'espace organisateur, la seule forme acceptée pour revenir après la connexion. */
+export function safeNext(next: unknown): string | null {
+  return typeof next === 'string' && /^\/(admin|dashboard)(\/[a-z0-9-]+)*$/.test(next) && !next.startsWith('/admin/login') ? next : null;
+}
+
+/** `next` : la page à rouvrir une fois connecté (un lien ou un QR ouvert sur un téléphone pas encore connecté). */
+export async function requireRole(role: Role, next?: string): Promise<void> {
+  if (await hasRole(role)) return;
+  const back = role === 'admin' ? safeNext(next ?? (await headers()).get('x-e8-path')) : null;
+  redirect(back ? `${LOGIN[role]}?next=${encodeURIComponent(back)}` : LOGIN[role]);
 }
 
 export async function clientIpHash(): Promise<string> {

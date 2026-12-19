@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { clientIpHash, closeSession, hashCode, openSession } from '@/core/session';
+import { clientIpHash, closeSession, hashCode, openSession, safeNext } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Role } from '@/core/token';
 
@@ -11,9 +11,10 @@ const LOGIN: Record<Role, string> = { admin: '/admin/login', referee: '/arbitre/
 async function login(role: Role, form: FormData): Promise<never> {
   const secret = String(form.get('secret') ?? '').trim();
   const res = await getStore().checkSecret(role, secret, await clientIpHash());
-  if (res !== 'ok') redirect(`${LOGIN[role]}?err=${res}`);
+  const next = role === 'admin' ? safeNext(form.get('next')) : null;
+  if (res !== 'ok') redirect(`${LOGIN[role]}?err=${res}${next ? `&next=${encodeURIComponent(next)}` : ''}`);
   await openSession(role);
-  redirect(HOME[role]);
+  redirect(next ?? HOME[role]);
 }
 
 export async function loginAdmin(form: FormData) {
