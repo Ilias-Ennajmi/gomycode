@@ -186,3 +186,5 @@ tr[data-over='true'] td:first-child { font-weight: 700; }
 .end-panel ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 6px; }
 .end-panel li[data-done='true'] { color: #0a7a3c; }
 .podium-jump { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+.glitch { color: #b26a00; font-weight: 700; font-size: 12px; white-space: nowrap; }
