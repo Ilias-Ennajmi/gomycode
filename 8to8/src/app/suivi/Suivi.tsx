@@ -23,6 +23,8 @@ export function Suivi() {
   const label = over ? fr.screen.finished : data.globalPaused ? fr.screen.paused : before ? fr.screen.startsIn : fr.screen.remaining;
   const ms = Math.max(0, (before ? startAt : endAt) - now);
   const leader = Math.max(1, ...data.teams.map((t) => t.totalDam));
+  // Course finie, podium pas encore lancé : même attente que sur l'écran, le classement final se découvre au podium.
+  const awaiting = !before && over && data.settings.screen.podiumAt === null;
 
   return (
     <main className="suivi">
@@ -38,6 +40,13 @@ export function Suivi() {
       </section>
 
       {stale && <p className="suivi-stale" role="status">{S.stale}</p>}
+      {awaiting ? (
+        <section className="suivi-await" role="status">
+          <h1>{fr.screen.raceOver}</h1>
+          <p>{fr.screen.resultsSoon}<i /><i /><i /></p>
+          <small>{fr.screen.thanks}</small>
+        </section>
+      ) : (<>
       <h1>{S.title}</h1>
       {data.teams.length === 0 ? <p className="suivi-note">{fr.screen.noTeams}</p> : <p className="suivi-note">{S.tap}</p>}
 
@@ -73,6 +82,7 @@ export function Suivi() {
           );
         })}
       </ol>
+      </>)}
     </main>
   );
 }

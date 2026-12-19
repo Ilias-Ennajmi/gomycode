@@ -223,7 +223,7 @@ export const fr = {
       hourWin: (a: string, h: number, km: string) => `${a} gagne l'heure ${h} avec ${km} km`,
     },
     podium: 'Le podium', winner: 'VAINQUEUR', finalRanking: 'Classement général',
-    raceOver: 'Course terminée', resultsSoon: 'Résultats en cours de validation', thanks: 'Bravo à tous les coureurs',
+    raceOver: 'Course terminée', resultsSoon: 'Résultats finaux dans quelques instants', thanks: 'Merci et bravo à tous les coureurs',
     champions: 'CHAMPIONS 8 TO 8', statKm: 'kilomètres', statPace: 'allure moyenne /km', statLead: "km d'avance", follow: 'Suivez la course',
   },
   admin: {
