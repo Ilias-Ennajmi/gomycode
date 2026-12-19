@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { postActions } from '@/core/api';
 import { fr } from '@/core/fr';
+import { swapPosts } from '@/core/referees';
 import { hashCode, requireRole, sealSecret } from '@/core/session';
 import { getStore } from '@/core/store';
 import type { Referee } from '@/core/types';
@@ -137,4 +138,18 @@ export async function putOnDuty(form: FormData) {
   const res = await postActions(store, { role: 'admin' }, { epoch: data.settings.epoch ?? 0, actions: [{ id: randomUUID(), at: Date.now(), device: 'back-office', kind: 'duty', teamId, holderId }] }, Date.now());
   if (res.status !== 200) err(fr.dash.dutyBad);
   showRow(holderId, fr.dash.dutySet(ref?.name ?? '', team?.treadmill ?? 0));
+}
+
+/** Échange de poste entre deux arbitres : tapis, rôle et tapis de secours. Chacun garde son nom et son code. */
+export async function swapReferees(form: FormData) {
+  await requireRole('admin');
+  const store = getStore();
+  const data = await store.load();
+  const a = data.referees.find((r) => r.id === str(form, 'id'));
+  const b = data.referees.find((r) => r.id === str(form, 'withId'));
+  if (!a || !b || a.id === b.id) err(A.errGone);
+  const [na, nb] = swapPosts(a as Referee, b as Referee, Date.now());
+  await store.saveReferee(na);
+  await store.saveReferee(nb);
+  showRow(na.id, A.swapped(na.name, nb.name));
 }

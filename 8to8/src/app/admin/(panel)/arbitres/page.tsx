@@ -9,7 +9,7 @@ import { getStore } from '@/core/store';
 import type { Referee, Team } from '@/core/types';
 import { Flash, type FlashParams } from '../../Flash';
 import { ConfirmSubmit, CopyButton, SubmitButton } from '../../Tools';
-import { createReferee, deleteReferee, putOnDuty, regenerateCode, setRefereeActive, updateReferee } from './actions';
+import { createReferee, deleteReferee, putOnDuty, regenerateCode, setRefereeActive, swapReferees, updateReferee } from './actions';
 import { onDuty, refereeTeamIds } from '@/core/referees';
 import { Avatar } from '@/app/Avatar';
 import './arbitres.css';
@@ -115,6 +115,19 @@ export default async function Arbitres({ searchParams }: { searchParams: FlashPa
             <ConfirmSubmit label={H.newCode} question={H.newCodeConfirm} className={code ? 'b b-text' : 'b b-line'} />
           </form>
         </div>
+        <form action={swapReferees} className="refc-swap">
+          <input type="hidden" name="id" value={r.id} />
+          <label>
+            <span>⇄ {A.swapLabel}</span>
+            <select name="withId" required defaultValue="">
+              <option value="" disabled>{A.swapPick}</option>
+              {referees.filter((x) => x.active && x.id !== r.id).sort((x, y) => Number(!!x.reserve) - Number(!!y.reserve) || (teamOf.get(x.teamId)?.treadmill ?? 0) - (teamOf.get(y.teamId)?.treadmill ?? 0)).map((x) => (
+                <option key={x.id} value={x.id}>{x.name} · {fr.common.treadmill} {teamOf.get(x.teamId)?.treadmill ?? '?'}{x.reserve ? ` (${A.reserveTag})` : ''}</option>
+              ))}
+            </select>
+          </label>
+          <ConfirmSubmit label={A.swapGo} question={A.swapAsk(r.name)} className="b b-line" />
+        </form>
         <div className="refc-more">
           {code && (
             <details>

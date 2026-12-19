@@ -26,3 +26,15 @@ export function onDuty(referees: readonly Ref[], actions: readonly DutyLike[], t
   const live = referees.filter((r) => r.active && covers(r, teamId)).sort((a, b) => a.sort - b.sort);
   return (live.find((r) => r.teamId === teamId && !r.reserve) ?? live.find((r) => !r.reserve) ?? live[0])?.id ?? null;
 }
+
+/**
+ * Échange de poste : chacun prend le tapis, le rôle (titulaire ou remplaçant) et les tapis de secours de l'autre.
+ * Le nom et le code restent à la personne : son téléphone affiche son nouveau tapis sans se reconnecter.
+ */
+export function swapPosts(a: Referee, b: Referee, now: number): [Referee, Referee] {
+  const take = (me: Referee, other: Referee): Referee => ({
+    ...me, teamId: other.teamId, extraTeamIds: other.extraTeamIds ?? [], reserve: !!other.reserve,
+    ...(other.teamId !== me.teamId ? { prevTeamId: me.teamId, movedAt: now } : {}),
+  });
+  return [take(a, b), take(b, a)];
+}
