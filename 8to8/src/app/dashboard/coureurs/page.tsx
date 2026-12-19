@@ -4,7 +4,7 @@ import { formatDuration, formatKm } from '@/core/km';
 import { publicUrl } from '@/core/origin';
 import { phoneLinks } from '@/core/phone';
 import { requireRole } from '@/core/session';
-import { runnerStats } from '@/core/stats';
+import { minStintMs, runnerStats } from '@/core/stats';
 import { loadPublished } from '../../results';
 
 const S = fr.share;
@@ -16,6 +16,7 @@ export default async function Coureurs() {
   const h = await headers();
   const done = race.status === 'finished';
   const stats = new Map(runnerStats(race, data.runners).map((s) => [s.runnerId, s]));
+  const minStint = minStintMs(data.settings);
   const teams = data.teams.filter((t) => !t.archived).sort((a, b) => a.treadmill - b.treadmill);
   return (
     <>
@@ -26,15 +27,18 @@ export default async function Coureurs() {
         <a className="b" href="/dashboard/partage" download="8to8-classement.png">{S.rankingButton}</a>
         <span className="muted">{S.rankingNote}</span>
       </p>
+      {minStint > 0 && <p className="muted">{S.avgNote(Math.round(minStint / 60_000))}</p>}
       {teams.map((t) => (
         <section key={t.id} className="card table-wrap">
           <h2><i className="dot" style={{ background: t.color }} /> {fr.common.treadmill} {t.treadmill} · {t.name}</h2>
           <table>
-            <thead><tr><th>{S.colRunner}</th><th className="r">{S.colKm}</th><th className="r">{S.colTime}</th><th className="r">{S.colStints}</th><th /></tr></thead>
+            <thead><tr><th>{S.colRunner}</th><th className="r">{S.colKm}</th><th className="r">{S.colTime}</th><th className="r">{S.colStints}</th><th className="r">{S.colAvg}</th><th /></tr></thead>
             <tbody>
               {data.runners.filter((r) => r.teamId === t.id && !r.archived).sort((a, b) => a.sort - b.sort).map((r) => {
                 const st = stats.get(r.id);
                 const dam = st?.dam ?? 0;
+                const avg = st && st.stints > 0 ? st.runMs / st.stints : null;
+                const short = avg !== null && minStint > 0 && avg < minStint;
                 const url = publicUrl(h, `/coureur/${r.id}`) ?? `/coureur/${r.id}`;
                 const links = phoneLinks(r.phone, S.message(r.firstName, formatKm(dam), url));
                 return (
@@ -43,6 +47,7 @@ export default async function Coureurs() {
                     <td className="r num">{formatKm(dam)} km</td>
                     <td className="r num strong">{st && st.runMs > 0 ? formatDuration(st.runMs) : '—'}</td>
                     <td className="r num">{st?.stints || '—'}</td>
+                    <td className="r num strong" style={short ? { color: '#c62828' } : undefined} title={short ? S.avgShort : undefined}>{avg === null ? '—' : `${formatDuration(avg)}${short ? ' ⚠' : ''}`}</td>
                     <td className="r share-acts">
                       <a className="b b-line" href={`/coureur/${r.id}`} target="_blank" rel="noopener">{S.open}</a>
                       {links ? <a className="b" href={links.whatsapp} target="_blank" rel="noopener">{S.send}</a> : <span className="muted">{S.noPhone}</span>}
