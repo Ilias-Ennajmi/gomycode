@@ -258,7 +258,7 @@ export const fr = {
       maxJump: "Écart au-delà duquel l'arbitre doit confirmer (km)", milestone: "Palier annoncé à l'écran (km)",
       balance: 'Équilibre des équipes', minRun: 'Temps minimum par coureur (minutes)', warnBefore: 'Rappel avant la fin, pour ceux qui n’y sont pas (minutes)', notRunAfter: "Signaler qui n'a pas couru après (minutes)", minStint: 'Temps minimum sur le tapis à chaque passage (minutes)',
       minStintNote: (min: number) => min > 0
-        ? `Avant ${min} min sur le tapis, l'arbitre qui change de coureur doit confirmer (blessure, malaise…). Le relais compte quand même ; il est signalé dans le tableau de bord. 0 : pas de minimum.`
+        ? `Avant ${min} min sur le tapis, l'arbitre qui change de coureur doit confirmer (blessure, malaise…). Le relais compte quand même ; il est signalé dans le tableau de bord. La dernière heure est libre : sprints autorisés, plus de minimum. 0 : pas de minimum.`
         : 'Aucun minimum par passage : on peut changer de coureur à tout moment.',
       minRunNote: (min: string, at: string | null, capFrom: number | null) =>
         `Chaque coureur doit courir au moins ${min} au total, en un ou plusieurs relais. ` +

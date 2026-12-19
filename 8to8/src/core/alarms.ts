@@ -1,7 +1,7 @@
 import type { Race } from './race';
 import { CALL_WINDOW_MS, callPhase, type RoundRow } from './rounds';
-import { type BalanceFlag } from './stats';
-import { formatHm } from './km';
+import { minStintMs, shortStints, type BalanceFlag } from './stats';
+import { formatHm, formatMinSec } from './km';
 import { formatClock } from './time';
 import type { Id, Runner, Settings, Team } from './types';
 
@@ -71,6 +71,14 @@ export function alarmItems(
     const team = teamName.get(f.teamId) ?? '';
     const name = who.get(f.runnerId) ?? '';
     out.push({ key: `${f.kind}:${f.runnerId}`, kind: f.kind, teamId: f.teamId, who: name, text: f.kind === 'notRun' ? ALARM_TEXT.notRun(team, name) : f.kind === 'endShort' ? ALARM_TEXT.endShort(team, name, formatHm(f.missingMs)) : ALARM_TEXT.underMin(team, name) });
+  }
+  // Relais terminés avant le minimum par passage : ils comptent, l'organisateur décide s'il faut réagir.
+  const minMin = Math.ceil(minStintMs(settings) / 60_000);
+  for (const st of shortStints(settings, race)) {
+    out.push({
+      key: `short:${st.teamId}:${st.startAt}`, kind: 'shortStint', teamId: st.teamId, who: who.get(st.runnerId) ?? '',
+      text: ALARM_TEXT.shortStint(teamName.get(st.teamId) ?? '', who.get(st.runnerId) ?? '', formatMinSec(st.runMs), formatClock(st.endAt).slice(0, 5), minMin),
+    });
   }
   return out;
 }

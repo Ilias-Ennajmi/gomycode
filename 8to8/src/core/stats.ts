@@ -205,9 +205,19 @@ export function alertDelays(settings: Settings): { warnBeforeMs: number; notRunA
  * Temps minimum sur le tapis à chaque passage. Ramené à la durée de la course comme les alertes (au plus 1/48 :
  * 15 min sur 12 heures, donc 5 min inchangées), pour qu'un test court ne signale pas tous ses relais.
  */
-export function minStintMs(_settings: Settings): number {
-  // Règle retirée avant la course (décision de l'organisateur) : plus de minimum par passage, plus d'alerte.
-  return 0;
+export function minStintMs(settings: Settings): number {
+  if (settings.balance.minStintMin <= 0) return 0;
+  return Math.min(settings.balance.minStintMin * 60_000, Math.floor(Math.max(0, settings.endAt - settings.startAt) / 48));
+}
+
+/** Fin de la règle : la dernière heure est libre (sprints). Sur un test court, le dernier douzième de la course. */
+export function stintRuleEndsAt(settings: Settings): number {
+  return settings.endAt - Math.min(60 * 60_000, Math.floor(Math.max(0, settings.endAt - settings.startAt) / 12));
+}
+
+/** Minimum par passage en vigueur à l'instant `at` : nul dans la dernière heure. */
+export function minStintMsAt(settings: Settings, at: number): number {
+  return at >= stintRuleEndsAt(settings) ? 0 : minStintMs(settings);
 }
 
 export type ShortStint = { teamId: Id; runnerId: Id; startAt: number; endAt: number; runMs: number };
@@ -217,9 +227,10 @@ export function shortStints(settings: Settings, race: Race): ShortStint[] {
   const min = minStintMs(settings);
   if (min <= 0 || race.startedAt === null) return [];
   const out: ShortStint[] = [];
+  const free = stintRuleEndsAt(settings);
   for (const T of Object.values(race.teams)) {
     for (const s of T.stints) {
-      if (s.endAt === null || s.endAt <= race.startedAt || s.endAt >= race.endAt || s.runMs >= min) continue;
+      if (s.endAt === null || s.endAt >= free || s.endAt <= race.startedAt || s.endAt >= race.endAt || s.runMs >= min) continue;
       out.push({ teamId: T.teamId, runnerId: s.runnerId, startAt: s.startAt, endAt: s.endAt, runMs: s.runMs });
     }
   }

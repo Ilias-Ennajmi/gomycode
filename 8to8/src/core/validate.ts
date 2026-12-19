@@ -64,7 +64,7 @@ export function validateSettings(f: SettingsForm): Partial<Settings> | Err {
   if (roundMin !== null && autoPublishMin !== null && autoPublishMin >= roundMin) return { error: E.errAuto };
   const proof = f.proof === 'off' || f.proof === 'asked' || f.proof === 'required' ? f.proof : null;
   const notRunAfterMin = int(f.notRunAfterMin, 0, 720);
-  const minStintMin = 0; // règle des 5 minutes retirée
+  const minStintMin = int(f.minStintMin, 0, 60);
   const km = (v: unknown) => parseKm(typeof v === 'string' ? v : String(v ?? ''));
   const maxJumpDam = km(f.maxJumpKm);
   const milestoneDam = km(f.milestoneKm);
