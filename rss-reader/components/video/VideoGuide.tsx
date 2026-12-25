@@ -33,7 +33,8 @@ export function VideoAiPending({
     requestVideoAi(articleId)
       .then((result) => {
         setState(result);
-        if (result === "done") onDoneRef.current();
+        // Refused for good: the page falls back to summarising the description.
+        if (result === "done" || result === "blocked") onDoneRef.current();
       })
       .catch(() => setState("busy"));
   }, [articleId]);
@@ -42,7 +43,7 @@ export function VideoAiPending({
     run();
   }, [run]);
 
-  if (state === "failed" || state === "skipped" || state === "done") return null;
+  if (["failed", "skipped", "blocked", "done"].includes(state)) return null;
   return (
     <section
       aria-label={t("AI summary")}

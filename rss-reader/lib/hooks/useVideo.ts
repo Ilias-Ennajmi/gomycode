@@ -11,7 +11,7 @@ export function useVideoExtras(articleId: string | null) {
   return { extras: data ?? null, mutate };
 }
 
-export type VideoAiResult = "done" | "busy" | "failed" | "skipped" | "running";
+export type VideoAiResult = "done" | "busy" | "failed" | "skipped" | "blocked" | "running";
 
 /** Asks for the summary and transcript now (Gemini watches the video: up to a minute). */
 export async function requestVideoAi(articleId: string): Promise<VideoAiResult> {

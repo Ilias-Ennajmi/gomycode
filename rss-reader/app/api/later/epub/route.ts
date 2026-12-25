@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseHTML } from "linkedom";
+import { parseFragment } from "@/lib/html-limits";
 import { prisma } from "@/lib/prisma";
 import { cleanHtml } from "@/lib/clean-html";
 import { zipStore } from "@/lib/zip";
@@ -22,7 +22,7 @@ function esc(text: string) {
 
 /** HTML into well-formed XHTML, as EPUB readers want it. */
 function toXhtml(html: string) {
-  const { document } = parseHTML(`<!doctype html><html><body><div>${html}</div></body></html>`);
+  const { document } = parseFragment(`<div>${html}</div>`);
   const root = document.body.firstElementChild;
   if (!root) return "";
   for (const el of Array.from(

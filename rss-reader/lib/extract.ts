@@ -1,6 +1,7 @@
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { cleanHtml, removeClutter } from "@/lib/clean-html";
+import { MAX_DEPTH, nestingDepth, readHtml } from "@/lib/html-limits";
 
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -60,7 +61,9 @@ export async function extractPage(url: string): Promise<ExtractedPage> {
   });
   if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html")) return fallback;
 
-  const html = await res.text();
+  const html = await readHtml(res);
+  // Too large or nested too deep to be an article: the link is kept, the page isn't parsed.
+  if (html === null || nestingDepth(html) > MAX_DEPTH) return fallback;
   const { document } = parseHTML(html);
   const base = document.createElement("base");
   base.setAttribute("href", res.url || url);

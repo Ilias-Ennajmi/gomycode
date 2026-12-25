@@ -523,9 +523,10 @@ times come from it. Per-source "last published" uses `lastPublishedByFeed`, whic
 the `(feedId, publishedAt DESC)` index: never go back to `groupBy` + `max` on `Article`
 (a full scan, 560 ms at 20,000 rows; the Postgres log showed 2.9 s on average). Taps on read
 and save flip the card in the SWR cache first (`patchCards`) and settle with the server after,
-undoing the flip if it fails. Measured and not fixed: the hourly video/transcript queue
-queries average 2–3.4 s (a partial index must be checked against the real parameterised
-plan first) and the topic rebuild deletes and re-reads embeddings each refresh.
+undoing the flip if it fails. The hourly
+video/transcript queue has two partial indexes of its own (migration
+`20261225090000_media_queue_indexes`; Prisma can't describe them, and leaves them alone), and
+`clusterRecentArticles` writes only the topics that changed (`topicChanges`).
 
 **Settings** (`SettingsPanel.tsx`). `Section` folds (the closed titles are the local
 `settings-closed` pref) and, while the search box has text, `Row`, `Switch` and `SwipeChoice`
@@ -536,6 +537,13 @@ a `:has([data-setting])` rule. New rows go through those three components (or ca
 after opening on a phone, never in automated browsers (`navigator.webdriver`), and only
 while swipes are off. Blur is kept only on small floating pills; full-width bars and dialog
 overlays are solid, so don't add `backdrop-blur` to anything that sits over a scrolling list.
+
+**Untrusted HTML** (`lib/html-limits.ts`). Pages and feeds are parsed through `parseFragment`
+/ `readHtml`, never `parseHTML` directly: over 3 million characters or 1,000 nested tags, a
+document is reduced to its words (the parser's time explodes on deep nesting, and linkedom
+has no fixed version). A video Google refuses (403 "The caller does not have permission":
+private, members-only) is given up on at once (`isBlockedVideo`), not tried four times, and
+the reader summarises its description instead.
 
 **Loaded on demand.** `lib/i18n-fr.ts` (the French strings) is imported dynamically by
 `lib/i18n.tsx` when the locale is French; `tr()` and `t()` answer in English until it has
@@ -713,6 +721,10 @@ Built in this order (see `git log -- rss-reader`):
 34. Polish: bars that sit over scrolling lists are solid instead of blurred (a per-frame GPU cost
     on mid-range phones), Settings sections fold and the page has a search box, and a phone
     is told once that swipes can be set up.
+
+35. Repairs: refused videos stop at the first refusal, limits on the HTML that gets parsed,
+    dependency fixes, indexes for the hourly media queue, topics rewritten only when they
+    change.
 
 ## Open ideas (not built yet)
 

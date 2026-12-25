@@ -70,8 +70,7 @@ export interface VideoAnalysis {
 }
 
 type Media =
-  | { kind: "video"; videoId: string }
-  | { kind: "audio"; url: string; type: string | null };
+  { kind: "video"; videoId: string } | { kind: "audio"; url: string; type: string | null };
 
 /** The lines after what's already there: a continuation may repeat the last line or two. */
 export function mergeTranscripts(base: TimedText[], more: TimedText[]) {
@@ -197,7 +196,20 @@ export const VIDEO_AI_CANDIDATE: Prisma.ArticleWhereInput = {
   ],
 };
 
-export type VideoAiResult = "done" | "busy" | "failed" | "skipped";
+export type VideoAiResult = "done" | "busy" | "failed" | "skipped" | "blocked";
+
+/**
+ * Google won't let Gemini watch this one (private, members-only, blocked by its owner). It
+ * answers the same every time, so asking again only spends quota. A problem with the key
+ * itself reads differently ("API key not valid", "unregistered callers") and stays an error.
+ */
+export function isBlockedVideo(error: unknown) {
+  return (
+    error instanceof AiError &&
+    error.status === 403 &&
+    /the caller does not have permission/i.test(error.message)
+  );
+}
 
 // Transcripts made before this were ~25-second paragraphs; later ones go sentence by
 // sentence. Played or saved episodes and videos with an old one are redone once.
@@ -291,6 +303,15 @@ export async function runVideoAi(
     });
     return "done";
   } catch (error) {
+    if (media.kind === "video" && isBlockedVideo(error)) {
+      console.warn(`Video AI: Google refuses ${articleId}, not asking again`);
+      await prisma.article.update({
+        where: { id: article.id },
+        // Given up on: the reader summarises the description instead ("unavailable").
+        data: refine ? {} : { videoAiAttempts: MAX_ATTEMPTS },
+      });
+      return "blocked";
+    }
     const status = error instanceof AiError ? error.status : undefined;
     const busy = status === 503 || status === 429 || (error as Error)?.name === "TimeoutError";
     if (busy) console.warn(`Video AI postponed for ${articleId}: ${(error as Error).message}`);
