@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import sharp from "sharp";
 import { PICTURE_WIDTHS } from "@/lib/picture";
 import { fetchPublic } from "@/lib/public-url";
 
@@ -61,6 +60,8 @@ export async function GET(request: NextRequest) {
     if (!res.ok || !/^image\/(jpe?g|pjpeg|png|webp|avif)/i.test(type)) return original();
     const bytes = await readUpTo(res, MAX_BYTES);
     if (!bytes) return original();
+    // Loaded here so that a server without the native library still shows the originals.
+    const { default: sharp } = await import("sharp");
     const source = sharp(bytes, { limitInputPixels: 60_000_000, failOn: "none" });
     if (((await source.metadata()).pages ?? 1) > 1) return original();
     const small = await source
