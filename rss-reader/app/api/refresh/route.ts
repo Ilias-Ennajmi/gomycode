@@ -8,7 +8,7 @@ import { reportProblem } from "@/lib/errlog";
 export const maxDuration = 60;
 const STALE_TICK_MS = 3 * 60 * 60 * 1000;
 
-// Auth is enforced by middleware.ts: either a valid session cookie (manual
+// Auth is enforced by proxy.ts: either a valid session cookie (manual
 // refresh from the app) or `Authorization: Bearer $CRON_SECRET` (Vercel cron).
 async function handleRefresh(feedId?: string) {
   try {

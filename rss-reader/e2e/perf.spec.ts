@@ -36,6 +36,21 @@ test("opening the app asks for what the first screen needs, and no more", async 
   expect(fonts.filter((path) => path.endsWith(".woff"))).toEqual([]);
 });
 
+test("the first screen's JavaScript stays within its budget", async ({ page }) => {
+  test.skip(!process.env.CI, "sizes only mean something in a production build");
+  await openApp(page);
+  await page.waitForTimeout(2000);
+  const kilobytes = await page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .filter((entry) => new URL(entry.name).pathname.endsWith(".js"))
+      .reduce((sum, entry) => sum + (entry as PerformanceResourceTiming).encodedBodySize / 1024, 0)
+  );
+  expect(kilobytes).toBeGreaterThan(50);
+  // 350 when this was written (Next 16 no longer prints sizes after a build).
+  expect(kilobytes).toBeLessThan(380);
+});
+
 test("Discover loads its catalogue when it is opened", async ({ page }) => {
   await openApp(page);
   const catalogue = page.waitForResponse((r) => r.url().includes("/api/discover/catalog"));

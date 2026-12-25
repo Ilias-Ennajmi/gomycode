@@ -22,7 +22,7 @@ The web side of the connection:
 
 - `public/.well-known/assetlinks.json` proves the site trusts this app (package name and
   signing certificate SHA-256). If it doesn't match, Android shows a browser bar at the top.
-- `middleware.ts` lets `/.well-known/` through the password gate.
+- `proxy.ts` lets `/.well-known/` through the password gate.
 - `lib/native.ts` notices `?source=android&v=<version>` and handles haptics and update checks.
 - `lib/hooks/useHistorySync.ts` makes the Android back gesture close the article, pane or
   dialog instead of the app.

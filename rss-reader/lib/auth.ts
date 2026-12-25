@@ -1,4 +1,4 @@
-// Runs in both the Edge runtime (middleware) and Node (route handlers), so it
+// Used by the proxy (the password gate) and by route handlers; it
 // only uses Web Crypto.
 
 export const SESSION_COOKIE = "rss_session";
