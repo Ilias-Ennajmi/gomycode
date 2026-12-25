@@ -1,0 +1,90 @@
+/* Page Performances : alertes, vue générale repliable, puis une ligne repliable par équipe. */
+.perf h2 { margin: 0; }
+.perf-rule { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; color: var(--navy); }
+.perf .flash[data-tone='info'] { background: #e6e8fb; color: var(--navy); }
+
+.perf-alerts { border-left: 8px solid #b36b00; }
+.perf-alerts[data-empty] { border-left-color: #1f8a5b; }
+.perf-alerts h2 { margin-bottom: 8px; }
+.perf-alerts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.perf-alerts li { padding: 8px 12px; border-radius: 10px; background: #fff4c2; color: #5b4500; line-height: 1.45; }
+.perf-alerts li strong { font-weight: 800; }
+.perf-alerts li[data-level='late'] { background: #fde3e1; color: #7a1610; }
+
+.perf-overview > summary, .perf-team > summary { cursor: pointer; list-style: none; }
+.perf-overview > summary::-webkit-details-marker, .perf-team > summary::-webkit-details-marker { display: none; }
+.perf-overview > summary { display: flex; align-items: center; min-height: 40px; }
+.perf-overview > summary::after, .perf-team > summary::after { content: '▾'; margin-left: auto; color: var(--navy); transition: transform .15s; }
+.perf-overview[open] > summary::after, .perf-team[open] > summary::after { transform: rotate(180deg); }
+.perf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.perf-tile { padding: 12px 14px; border-radius: 12px; background: var(--paper); display: grid; gap: 4px; align-content: start; }
+.perf-tile span { font-size: 14px; color: #5b5d7c; }
+.perf-tile strong { font: 800 30px/1 var(--display); color: var(--navy); }
+.perf-tile[data-alert] { background: #fff4c2; }
+.perf-tile[data-alert] strong { color: #8a4b00; }
+
+.perf-head-row { display: flex; justify-content: flex-end; margin: 24px 0 8px; }
+.perf-toggle { display: flex; gap: 8px; }
+
+/* Les colonnes du résumé de chaque équipe, alignées sur une même grille. */
+.perf-cols, .perf-team > summary {
+  display: grid;
+  grid-template-columns: 48px minmax(160px, 1.4fr) 90px minmax(150px, 1fr) minmax(180px, 1.4fr) 110px 150px 20px;
+  gap: 12px;
+  align-items: center;
+}
+.perf-cols { padding: 0 18px 6px 26px; font-size: 13px; font-weight: 600; color: #5b5d7c; }
+.perf-cols .r, .perf-team .r { text-align: right; }
+.perf-teams { display: grid; gap: 10px; }
+.perf-team { background: var(--white); border: 1px solid var(--line); border-left: 10px solid var(--team); border-radius: 14px; }
+.perf-team > summary { padding: 14px 18px 14px 16px; min-height: 64px; }
+.perf-team[open] > summary { border-bottom: 1px solid var(--line); }
+.perf-rank { font: 800 26px/1 var(--display); color: var(--navy); text-align: center; }
+.perf-name { display: grid; gap: 2px; }
+.perf-name strong { font-size: 17px; color: var(--navy); }
+.perf-km { font: 700 20px/1 var(--display); color: var(--navy); }
+.perf-atmin { display: flex; align-items: center; gap: 8px; }
+.perf-mini { flex: 1; height: 8px; border-radius: 99px; background: #e6e8f4; overflow: hidden; max-width: 110px; }
+.perf-mini i { display: block; height: 100%; background: #1f8a5b; }
+.perf-current { font-size: 15px; }
+.perf-team > .flash { margin: 12px 16px 0; }
+
+.perf-level { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; background: #dff5ea; color: #0b4f33; }
+.perf-level[data-level='short'] { background: #e6e8fb; color: var(--navy); }
+.perf-level[data-level='warn'] { background: #fff4c2; color: #5b4500; }
+.perf-level[data-level='late'] { background: #fde3e1; color: #7a1610; }
+
+.perf-table-wrap { overflow-x: auto; padding: 4px 12px 12px; }
+.perf-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.perf-table th { text-align: left; font-size: 13px; color: #5b5d7c; font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.perf-table td { padding: 10px 8px; border-bottom: 1px solid #eef0f8; vertical-align: middle; }
+.perf-table .r { text-align: right; }
+.perf-table td:first-child { white-space: nowrap; }
+.perf-table td:first-child .perf-level { margin-left: 8px; font-size: 12px; padding: 2px 8px; }
+.perf-table tr[data-on] td { background: #f2f4ff; }
+.perf-table tr[data-level='warn'] td:first-child { box-shadow: inset 4px 0 #b36b00; }
+.perf-table tr[data-level='late'] td:first-child { box-shadow: inset 4px 0 #b3261e; }
+.perf-status { white-space: nowrap; color: #3b3d5c; }
+.perf-sort { all: unset; cursor: pointer; font: inherit; color: inherit; }
+.perf-sort:hover, .perf-sort:focus-visible { color: var(--navy); text-decoration: underline; }
+.perf-bar-cell { min-width: 220px; white-space: nowrap; }
+.perf-bars { position: relative; display: inline-block; width: calc(100% - 64px); height: 10px; border-radius: 99px; background: #e6e8f4; vertical-align: middle; }
+.perf-bars i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--navy); }
+.perf-bars b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #b3261e; }
+.perf-bar-cell .num { display: inline-block; width: 58px; text-align: right; }
+tr[data-level='ok'] .perf-bars i { background: #1f8a5b; }
+
+/* Sur téléphone, le résumé passe sur deux lignes et les titres de colonnes disparaissent. */
+@media (max-width: 900px) {
+  .perf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .perf-cols { display: none; }
+  .perf-team > summary { grid-template-columns: 36px 1fr auto 20px; grid-template-areas: 'rank name km arrow' 'rank atmin state arrow' 'rank current current arrow'; row-gap: 6px; }
+  .perf-team > summary::after { grid-area: arrow; }
+  .perf-rank { grid-area: rank; }
+  .perf-name { grid-area: name; }
+  .perf-km { grid-area: km; }
+  .perf-atmin { grid-area: atmin; }
+  .perf-current { grid-area: current; color: #3b3d5c; font-size: 14px; }
+  .perf-team > summary > .num:not(.perf-km):not(.perf-rank) { display: none; }
+  .perf-team > summary > .perf-level { grid-area: state; justify-self: end; }
+}
