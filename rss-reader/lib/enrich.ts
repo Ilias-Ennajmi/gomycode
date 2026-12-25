@@ -171,6 +171,27 @@ export function groupSimilar<T extends { feedId: string; title: string; embeddin
     .filter((members) => new Set(members.map((m) => m.feedId)).size >= 2);
 }
 
+/** Which stored topics no longer match a group, and which groups have no topic yet. */
+export function topicChanges<T extends { id: string }>(
+  current: { id: string; articles: { id: string }[] }[],
+  groups: T[][]
+) {
+  const keyOf = (articles: { id: string }[]) =>
+    articles
+      .map((a) => a.id)
+      .sort()
+      .join(" ");
+  const wanted = new Set(groups.map(keyOf));
+  const kept = new Set<string>();
+  const stale: string[] = [];
+  for (const topic of current) {
+    const key = keyOf(topic.articles);
+    if (wanted.has(key) && !kept.has(key)) kept.add(key);
+    else stale.push(topic.id);
+  }
+  return { stale, fresh: groups.filter((members) => !kept.has(keyOf(members))) };
+}
+
 async function clusterRecentArticles() {
   const recent = await prisma.article.findMany({
     where: {
@@ -183,11 +204,17 @@ async function clusterRecentArticles() {
   });
   const groups = groupSimilar(recent);
 
+  const current = await prisma.topic.findMany({
+    select: { id: true, articles: { select: { id: true } } },
+  });
+  const { stale, fresh } = topicChanges(current, groups);
+  if (stale.length === 0 && fresh.length === 0) return groups.length;
+
   await prisma.$transaction(async (tx) => {
-    // Topics only cover the rolling window, so rebuilding them is cheap and
-    // avoids stale groupings; deleting a topic unlinks its articles.
-    await tx.topic.deleteMany({});
-    for (const members of groups) {
+    // Topics only cover the rolling window. The ones whose articles are the same stay as
+    // they are; deleting a topic unlinks its articles.
+    if (stale.length > 0) await tx.topic.deleteMany({ where: { id: { in: stale } } });
+    for (const members of fresh) {
       const newest = members[members.length - 1];
       await tx.topic.create({
         data: {

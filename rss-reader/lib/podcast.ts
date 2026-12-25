@@ -1,4 +1,4 @@
-import { parseHTML } from "linkedom";
+import { parseFragment } from "@/lib/html-limits";
 import { parseClock, type Chapter } from "@/lib/youtube-video";
 import type { DiscoverResult } from "@/lib/discover/providers";
 
@@ -13,7 +13,7 @@ const CHAPTER_LINE = new RegExp(`^\\s*[\\(\\[]?(${TIMESTAMP})[\\)\\]]?\\s*[-â€“â
 /** Show notes as text, one line per paragraph or line break. */
 function notesText(notes: string) {
   if (!/<[a-z][\s\S]*>/i.test(notes)) return notes;
-  const { document } = parseHTML(`<!doctype html><html><body>${notes}</body></html>`);
+  const { document } = parseFragment(notes);
   document.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
   document.querySelectorAll("p, li, div, h1, h2, h3, h4").forEach((el) => el.append("\n"));
   return document.body?.textContent ?? "";
@@ -64,7 +64,7 @@ export function showNotesHtml(notes: string | null | undefined): string | null {
         )
         .join("");
 
-  const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
+  const { document } = parseFragment(html);
   const walker = document.createTreeWalker(document.body, 4 /* NodeFilter.SHOW_TEXT */);
   const texts: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) texts.push(node as Text);

@@ -1,4 +1,4 @@
-import { parseHTML } from "linkedom";
+import { parseFragment } from "@/lib/html-limits";
 
 // Class/id fragments that mark page furniture rather than article text.
 const CLUTTER_PATTERN =
@@ -17,8 +17,10 @@ const ALWAYS_REMOVE = [
   "[hidden]",
 ];
 
-const TRACKER_HOSTS = /(feedburner|feedsportal|doubleclick|pixel\.|stats\.|analytics|pheedo|tracking|mf\.gif|beacon)/i;
-const VIDEO_EMBED = /(youtube(-nocookie)?\.com|player\.vimeo\.com|w\.soundcloud\.com|open\.spotify\.com)/i;
+const TRACKER_HOSTS =
+  /(feedburner|feedsportal|doubleclick|pixel\.|stats\.|analytics|pheedo|tracking|mf\.gif|beacon)/i;
+const VIDEO_EMBED =
+  /(youtube(-nocookie)?\.com|player\.vimeo\.com|w\.soundcloud\.com|open\.spotify\.com)/i;
 
 // Boilerplate lines feeds append to every item.
 const FOOTER_PATTERNS = [
@@ -65,7 +67,7 @@ export function removeClutter(document: Document) {
 /** Cleans an HTML fragment (e.g. a feed item's content) and returns the cleaned HTML. */
 export function cleanHtml(html: string | null | undefined): string | null {
   if (!html) return html ?? null;
-  const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
+  const { document } = parseFragment(html);
   removeClutter(document as unknown as Document);
   const cleaned = document.body?.innerHTML.trim() ?? "";
   return cleaned || null;
