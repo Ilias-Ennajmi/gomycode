@@ -3,8 +3,8 @@ plugins {
 }
 
 // Bump both for every release; the tag is android-v<versionName> (see android/README.md).
-def appVersionCode = 4
-def appVersionName = "1.2.0"
+def appVersionCode = 5
+def appVersionName = "1.3.0"
 
 def siteHost = "rss-reader-jet.vercel.app"
 def siteUrl = "https://" + siteHost

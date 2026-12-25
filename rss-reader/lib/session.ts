@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import type { ArticleSummary } from "@/lib/types";
+import { minutesToRead, readingSpeed } from "@/lib/reading-speed";
 
 // A reading session: a short pile picked to fit some minutes ("Got 5 minutes?"), read one
 // after another in the reader. While it's on, the reader's previous / next and swipes go
@@ -66,7 +67,7 @@ export function minutesLeft(article: ArticleSummary) {
     if (!article.durationSeconds) return null;
     return Math.max(1, (article.durationSeconds - (article.watchedSeconds ?? 0)) / 60);
   }
-  const minutes = article.readingMinutes ?? 3;
+  const minutes = minutesToRead(article, readingSpeed());
   return Math.max(1, minutes * (1 - (article.readProgress ?? 0) / 100));
 }
 

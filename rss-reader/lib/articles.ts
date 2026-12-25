@@ -1,4 +1,5 @@
 import type { FeedType, Prisma } from "@prisma/client";
+import { DEFAULT_WPM } from "@/lib/wpm";
 
 export const ARTICLE_FEED_INCLUDE = {
   feed: {
@@ -35,10 +36,8 @@ export const ARTICLE_RANKING_OMIT = {
   translations: true,
 } as const;
 
-const WORDS_PER_MINUTE = 220;
-
-/** Minutes to read, from the full page when it was fetched, else the feed's text. */
-export function readingMinutes(article: {
+/** Words to read, from the full page when it was fetched, else the feed's text. */
+export function articleWords(article: {
   fullContent?: string | null;
   content?: string | null;
   summary?: string | null;
@@ -46,8 +45,12 @@ export function readingMinutes(article: {
   const html = article.fullContent || article.content || article.summary || "";
   // Counting spaces is close enough and much cheaper than splitting long pages.
   const text = html.replace(/<[^>]*>/g, " ");
-  const words = (text.match(/\S+/g) ?? []).length;
-  return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
+  return (text.match(/\S+/g) ?? []).length;
+}
+
+/** Minutes at the usual speed; the device works out this reader's own (lib/reading-speed.ts). */
+export function readingMinutes(article: Parameters<typeof articleWords>[0]) {
+  return Math.max(1, Math.round(articleWords(article) / DEFAULT_WPM));
 }
 
 /**
@@ -71,9 +74,11 @@ export function serializeArticle<
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { embedding, fullContent, search, transcript, keyMoments, chapters, _count, ...rest } =
     article;
+  const words = articleWords(article);
   return {
     ...rest,
-    readingMinutes: readingMinutes(article),
+    words,
+    readingMinutes: Math.max(1, Math.round(words / DEFAULT_WPM)),
     highlightCount: _count?.highlights ?? 0,
   };
 }

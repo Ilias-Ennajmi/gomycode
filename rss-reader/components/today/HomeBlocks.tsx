@@ -23,6 +23,7 @@ import { useUnusedSources } from "@/components/sources/SourcesManager";
 import { clock } from "@/lib/hooks/useVideo";
 import type { ArticleSummary } from "@/lib/types";
 import { useT } from "@/lib/i18n";
+import { minutesToRead, useReadingSpeed } from "@/lib/reading-speed";
 
 /** Today → Customise: show or hide each block, move it up or down. */
 export function HomeCustomise({
@@ -110,6 +111,7 @@ export function ContinueBlock({
   onOpen: (articleId: string) => void;
 }) {
   const { t } = useT();
+  const { wpm } = useReadingSpeed();
   const { data } = useSWR<{ continue: ArticleSummary[] }>("/api/home", {
     revalidateOnFocus: false,
   });
@@ -131,9 +133,7 @@ export function ContinueBlock({
             ? article.durationSeconds
               ? `${clock(Math.max(0, article.durationSeconds - played))} left`
               : `at ${clock(played)}`
-            : article.readingMinutes
-              ? `${Math.max(1, Math.round((article.readingMinutes * (100 - progress)) / 100))} min left`
-              : `${progress}%`;
+            : `${Math.max(1, Math.round((minutesToRead(article, wpm) * (100 - progress)) / 100))} ${t("min left")}`;
           return (
             <li key={article.id}>
               <button

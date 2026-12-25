@@ -15,4 +15,13 @@
     <string name="shortcutReviewLong">Today\'s review of your highlights</string>
     <string name="shortcutAdd">Add source</string>
     <string name="shortcutAddLong">Add sites, channels or topics</string>
+    <string name="shortcutSnoozed">Snoozed</string>
+    <string name="shortcutSnoozedLong">Articles coming back later</string>
+    <string name="widgetDescription">Your top stories and Later list</string>
+    <string name="widgetConnect">Tap to connect the widget in Settings</string>
+    <string name="widgetConnected">Widget connected</string>
+    <string name="widgetEmpty">Nothing new right now</string>
+    <string name="widgetOffline">Can\'t reach Reader right now</string>
+    <string name="widgetRefresh">Refresh</string>
+    <string name="widgetLater">%1$d in Later</string>
 </resources>

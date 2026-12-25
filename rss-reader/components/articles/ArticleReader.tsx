@@ -86,6 +86,9 @@ import {
   FullArticleBar,
   ResumeReading,
 } from "@/components/articles/reader/ReaderParts";
+import { useReadingSpeed } from "@/lib/reading-speed";
+import { useSpeedSampler } from "@/lib/hooks/useSpeedSampler";
+import { picture } from "@/lib/picture";
 
 export function ArticleReader() {
   const { t } = useT();
@@ -292,6 +295,14 @@ export function ArticleReader() {
     // Once the last pages are reached.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paged.enabled, paged.progress >= 80, article?.id]);
+
+  // Learns this reader's speed from articles actually read (not listened to).
+  useSpeedSampler({
+    articleId: article && !media && !(wantsFull && fullLoading) ? article.id : null,
+    words: wordCount(bodyHtml || article?.summary),
+    progress,
+    paused: speech.status !== "idle",
+  });
 
   // Persist how far the reader got, in 10% steps, so lists can show progress bars.
   const savedProgress = React.useRef({ id: "", value: 0 });
@@ -582,7 +593,7 @@ export function ArticleReader() {
               {/* Double-tap the picture to save, like a like. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={article.imageUrl!}
+                src={picture(article.imageUrl!, 1080)}
                 alt=""
                 className="dim-dark aspect-[16/9] w-full select-none rounded-2xl object-cover shadow-sm [view-transition-name:article-image]"
                 onDoubleClick={() => {
@@ -807,7 +818,8 @@ export function ArticleReader() {
 /** "4 min left" while reading, from the words still below the fold. */
 function MinutesLeft({ words, progress }: { words: number; progress: number }) {
   const { t } = useT();
-  const minutes = Math.ceil((words * (1 - progress / 100)) / 230);
+  const { wpm } = useReadingSpeed();
+  const minutes = Math.ceil((words * (1 - progress / 100)) / wpm);
   if (words < 300 || progress < 3 || progress > 97 || minutes < 1) return null;
   return (
     <span className="pointer-events-none absolute bottom-4 right-4 z-10 rounded-full border bg-popover/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">

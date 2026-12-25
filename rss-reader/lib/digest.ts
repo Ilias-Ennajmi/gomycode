@@ -6,6 +6,7 @@ import { buildReadingProfile, scoreArticle, type ReadingProfile } from "@/lib/ra
 import { deskName } from "@/lib/news/desks";
 import { stripHtml } from "@/lib/utils";
 import { reportProblem } from "@/lib/errlog";
+import { DEFAULT_WPM } from "@/lib/wpm";
 
 // The Today briefing, in the spirit of Axios' "Smart Brevity" and Apple News
 // Today: the big picture, a handful of top stories with bullets and why they
@@ -330,7 +331,10 @@ async function buildBriefing(date: string): Promise<Briefing | null> {
   const longRead = long
     ? {
         ...pick(long, snippet(long, 200) || null),
-        minutes: Math.max(5, Math.round(stripHtml(long.content || "").split(/\s+/).length / 230)),
+        minutes: Math.max(
+          5,
+          Math.round(stripHtml(long.content || "").split(/\s+/).length / DEFAULT_WPM)
+        ),
       }
     : null;
 

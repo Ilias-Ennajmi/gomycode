@@ -23,13 +23,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import {
-  cn,
-  formatRelativeTime,
-  getFaviconFallbackColor,
-  readingTime,
-  stripHtml,
-} from "@/lib/utils";
+import { cn, formatRelativeTime, getFaviconFallbackColor, stripHtml } from "@/lib/utils";
 import { cacheArticleForOffline } from "@/components/layout/OfflineSupport";
 import { useT, tr } from "@/lib/i18n";
 import { FeedFavicon } from "@/components/shared/FeedFavicon";
@@ -62,6 +56,8 @@ import {
   VideoBadge,
   QuickLook,
 } from "@/components/articles/card/CardParts";
+import { minutesToRead, useReadingSpeed } from "@/lib/reading-speed";
+import { picture } from "@/lib/picture";
 
 interface ArticleCardProps {
   article: ArticleSummary;
@@ -135,6 +131,7 @@ export function ArticleCard({
   const progress = article.readProgress ?? 0;
   const showImage = article.imageUrl && !imageFailed;
   const { t } = useT();
+  const { wpm } = useReadingSpeed();
   // Without a picture, a card falls back to the list look.
   const big = layout === "cards" && Boolean(showImage);
 
@@ -329,7 +326,7 @@ export function ArticleCard({
                   // The source's colour shows while the picture loads, then it fades in.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={article.imageUrl!}
+                    src={picture(article.imageUrl!, big ? 1080 : 320)}
                     alt=""
                     loading="lazy"
                     decoding="async"
@@ -461,9 +458,7 @@ export function ArticleCard({
                       ? article.durationSeconds
                         ? durationLabel(article.durationSeconds)
                         : t("Episode")
-                      : article.readingMinutes
-                        ? `${article.readingMinutes} min`
-                        : readingTime(article.content || article.summary)}
+                      : `${minutesToRead(article, wpm)} min`}
                 </span>
                 <span aria-hidden className="sm:hidden">
                   ·

@@ -61,6 +61,11 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
+        name: "Snoozed",
+        url: "/reader?view=snoozed",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
         name: "Add source",
         url: "/reader?add=1",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],

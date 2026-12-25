@@ -34,6 +34,8 @@ import { cn } from "@/lib/utils";
 import { useAiStatus, type AiStatus } from "@/lib/hooks/useAi";
 import { WhatsNew } from "@/components/layout/WhatsNew";
 import { SystemSheet } from "@/components/layout/SystemSheet";
+import { WidgetSettings } from "@/components/layout/WidgetSettings";
+import { SPEED_CHOICES, useReadingSpeed } from "@/lib/reading-speed";
 import { SWIPE_CHOICES, type SwipeAction } from "@/lib/swipe";
 import { useT, type Locale } from "@/lib/i18n";
 import { ACCENTS, useAccent } from "@/lib/hooks/useAccent";
@@ -363,6 +365,7 @@ export function SettingsPanel({
               on={comfort.autoDark}
               onChange={(on) => updateComfort({ autoDark: on })}
             />
+            <SpeedChoiceRow />
             <p className="px-4 pb-3 pt-1 text-xs text-muted-foreground">
               {t(
                 "Pages instead of a scroll, and the easy-to-read font, are in the reader: ⋯ and Aa."
@@ -496,6 +499,7 @@ export function SettingsPanel({
 
           <Section title={t("App")}>
             <AppRow />
+            <WidgetSettings />
             <PasskeySettings />
             <Row
               icon={Cpu}
@@ -530,6 +534,49 @@ export function SettingsPanel({
 }
 
 /** A row with a switch on the right. */
+/** Words a minute: learned from what's read, or set by hand. Every "4 min" follows it. */
+function SpeedChoiceRow() {
+  const { t } = useT();
+  const { choice, setChoice, learned, wpm } = useReadingSpeed();
+  const query = React.useContext(SettingsQuery);
+  if (!matches(query, t("Reading speed"), "words minute wpm")) return null;
+  return (
+    <div data-setting="" className="px-4 py-3">
+      <p className="text-sm font-medium">{t("Reading speed")}</p>
+      <p className="text-xs text-muted-foreground">
+        {choice !== "auto"
+          ? `${wpm} ${t("words a minute")}`
+          : learned
+            ? `${t("Learned from what you read:")} ${learned} ${t("words a minute")}`
+            : t("Learned as you read. Until then, 220 words a minute.")}
+      </p>
+      <div
+        role="radiogroup"
+        aria-label={t("Reading speed")}
+        className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-muted p-1"
+      >
+        {SPEED_CHOICES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={choice === option.value}
+            onClick={() => setChoice(option.value)}
+            className={cn(
+              "rounded-md px-1 py-1.5 text-xs transition-colors",
+              choice === option.value
+                ? "bg-background font-medium text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {t(option.label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SwipeChoice({
   label,
   value,

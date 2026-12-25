@@ -7,6 +7,7 @@ import { useAiStatus, useArticleSummary } from "@/lib/hooks/useAi";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ArticleSummary } from "@/lib/types";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /** "Up next" at the end of an article, so reading flows without going back to the list. */
 export function UpNext({
@@ -30,7 +31,7 @@ export function UpNext({
           {next.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={next.imageUrl}
+              src={picture(next.imageUrl, 320)}
               alt=""
               loading="lazy"
               className="h-16 w-20 shrink-0 rounded-lg object-cover"

@@ -64,6 +64,11 @@ function compareVersions(a: string, b: string) {
   return 0;
 }
 
+/** Whether the installed app is at least this version (false in a normal browser). */
+export function atLeastVersion(installed: string | null, wanted: string) {
+  return installed !== null && compareVersions(installed, wanted) >= 0;
+}
+
 const UPDATE_CHECK_KEY = "android-update-check";
 
 /**

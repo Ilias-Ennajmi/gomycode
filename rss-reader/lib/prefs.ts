@@ -36,6 +36,8 @@ export const SYNCED = new Set([
   "snip-window",
   "player-cards",
   "skip-sponsors",
+  "reading-speed",
+  "reading-speed-samples",
 ]);
 
 function readMeta(): Record<string, number> {

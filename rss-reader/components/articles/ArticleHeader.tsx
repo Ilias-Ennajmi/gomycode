@@ -11,7 +11,7 @@ import {
   Share2,
 } from "lucide-react";
 import { shareLink } from "@/lib/share";
-import { cn, readingTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import { articleSource } from "@/components/articles/ArticleCard";
@@ -21,6 +21,7 @@ import { formatSnooze } from "@/lib/snooze";
 import type { ArticleSummary } from "@/lib/types";
 import { durationLabel } from "@/lib/hooks/useVideo";
 import { useT } from "@/lib/i18n";
+import { minutesToRead, useReadingSpeed } from "@/lib/reading-speed";
 
 interface ArticleHeaderProps {
   article: ArticleSummary;
@@ -38,6 +39,7 @@ export function ArticleHeader({
   onCollect,
 }: ArticleHeaderProps) {
   const { t } = useT();
+  const { wpm } = useReadingSpeed();
   const source = articleSource(article);
   const isSavedLink = article.feed.type === "manual";
 
@@ -90,9 +92,7 @@ export function ArticleHeader({
               ? article.durationSeconds
                 ? `${durationLabel(article.durationSeconds)} episode`
                 : t("Episode")
-              : article.readingMinutes
-                ? `${article.readingMinutes} min read`
-                : readingTime(article.content || article.summary)}
+              : `${minutesToRead(article, wpm)} ${t("min read")}`}
         </span>
       </div>
 

@@ -6,6 +6,7 @@ import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import { durationLabel } from "@/lib/hooks/useVideo";
 import type { ArticleSummary } from "@/lib/types";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /**
  * A shelf of square tiles: artwork (or the source's colour and initial), the title under
@@ -58,7 +59,7 @@ export function TileGrid({
                 {article.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={article.imageUrl}
+                    src={picture(article.imageUrl, 640)}
                     alt=""
                     loading="lazy"
                     referrerPolicy="no-referrer"

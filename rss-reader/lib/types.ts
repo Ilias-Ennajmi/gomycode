@@ -91,6 +91,8 @@ export interface ArticleSummary {
   snoozedUntil?: string | null;
   /** From the full article when it's been fetched, else the feed's text. */
   readingMinutes?: number;
+  /** Words in it, for minutes at this reader's own speed. */
+  words?: number;
   highlightCount?: number;
   /** Videos: length (null until the channel is scanned, and for Shorts). */
   durationSeconds?: number | null;
@@ -181,14 +183,7 @@ export interface VideoExtras {
 
 /** Where a search looks. */
 export type SearchScope =
-  | "all"
-  | "news"
-  | "rss"
-  | "youtube"
-  | "newsletter"
-  | "podcast"
-  | "later"
-  | "highlights";
+  "all" | "news" | "rss" | "youtube" | "newsletter" | "podcast" | "later" | "highlights";
 export type SearchSince = "any" | "day" | "week" | "month";
 export type ArticleFilter = "all" | "unread" | "saved";
 export type ArticleSort = "newest" | "oldest";

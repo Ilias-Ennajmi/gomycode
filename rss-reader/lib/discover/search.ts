@@ -14,6 +14,7 @@ import { hiddenCatalogIds } from "@/lib/discover/health";
 import { searchFeedly, searchYouTubeChannels, type DiscoverResult } from "@/lib/discover/providers";
 import { siteTopic, topicResult } from "@/lib/discover/topics";
 import { searchApplePodcasts } from "@/lib/podcast";
+import { socialAccount } from "@/lib/social";
 
 export function catalogResult(entry: CatalogEntry): DiscoverResult {
   return {
@@ -64,6 +65,7 @@ export function markFollowing<T extends DiscoverResult>(results: T[], followed: 
 }
 
 function looksLikeUrl(query: string) {
+  if (socialAccount(query)) return true;
   return /^https?:\/\//i.test(query) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(query);
 }
 

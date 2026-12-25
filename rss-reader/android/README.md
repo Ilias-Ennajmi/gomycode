@@ -13,7 +13,8 @@ changes.
 | App icon, splash screen, dark system bars                         | `app/src/main/res/drawable`, `values/colors.xml`                         |
 | Links to the site open in the app                                 | VIEW intent filter in `AndroidManifest.xml`                              |
 | Share → Reader saves a link to Later                              | SEND intent filter + `shareTarget` in `app/build.gradle` → `/share` page |
-| Long-press shortcuts: Search, News, Later, Podcasts, Review, Highlights, Add source | `res/xml/shortcuts.xml` → `/reader?view=…` / `?search=1` / `?add=1` |
+| Long-press shortcuts: Search, News, Later, Podcasts, Review, Highlights, Add source, Snoozed | `res/xml/shortcuts.xml` → `/reader?view=…` / `?search=1` / `?add=1` |
+| Home-screen widget (1.3.0): three stories, Later count           | `java/…/ReaderWidget.java`, connected from Settings → App (`WidgetConnectActivity.java`) |
 | Web notifications shown as the app's own                          | `DelegationService` in `AndroidManifest.xml`                             |
 | Update banner when a newer release exists                         | web side: `components/layout/AppUpdateBanner.tsx`                        |
 

@@ -44,6 +44,8 @@ import { TileGrid } from "@/components/articles/TileGrid";
 import { SourceHeader } from "@/components/sources/SourceHeader";
 import type { DiscoverKind } from "@/lib/discover/catalog";
 import { SearchFilters, LATER_TITLES, EmptyState } from "@/components/articles/list/ListParts";
+import { useReadingSpeed } from "@/lib/reading-speed";
+import { DEFAULT_WPM } from "@/lib/wpm";
 
 const HighlightsList = dynamic(
   () => import("@/components/highlights/HighlightsList").then((m) => m.HighlightsList),
@@ -118,6 +120,7 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
   const { addRule, removeRule } = useFilters();
   const { t } = useT();
   const { personal } = usePersonal();
+  const { wpm } = useReadingSpeed();
   const [refreshing, setRefreshing] = React.useState(false);
   const [markingAllRead, setMarkingAllRead] = React.useState(false);
 
@@ -643,7 +646,7 @@ export function ArticleList({ onAddFeed, onSaveLink }: ArticleListProps) {
               isLater={isLater}
               ranked={ranked}
               total={total}
-              minutes={minutes ?? 0}
+              minutes={Math.round(((minutes ?? 0) * DEFAULT_WPM) / wpm)}
               lastFetched={lastFetched}
               learnedFrom={learnedFrom ?? 0}
               layout={layout}

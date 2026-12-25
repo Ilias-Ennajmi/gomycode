@@ -15,6 +15,7 @@ import { reducedMotion } from "@/lib/motion";
 import { markSeen, storiesUrl, type StorySource } from "@/lib/stories";
 import type { ArticleSummary } from "@/lib/types";
 import { useT, tr } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 const STORY_MS = 7000;
 const HOLD_MS = 180;
@@ -188,7 +189,7 @@ export function StoriesPlayer({
       {image && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={image}
+          src={picture(image, 160)}
           alt=""
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
@@ -263,7 +264,7 @@ export function StoriesPlayer({
               {image && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={image}
+                  src={picture(image, 1080)}
                   alt=""
                   referrerPolicy="no-referrer"
                   className="mb-5 max-h-[42vh] w-full rounded-2xl object-cover shadow-2xl"

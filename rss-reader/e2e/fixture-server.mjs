@@ -2,6 +2,7 @@
 // podcast host), a cover picture, and small RSS feeds. No network, no binary fixtures.
 //   node e2e/fixture-server.mjs [port]
 import http from "node:http";
+import sharp from "sharp";
 
 const port = Number(process.argv[2] ?? process.env.FIXTURE_PORT ?? 3101);
 const base = `http://localhost:${port}`;
@@ -47,6 +48,21 @@ function podcastFeed(title) {
 <title>${title}</title><link>${base}/</link><language>en</language>
 <description>A show made for tests. It talks about sleep, focus and memory, at length, so the preview has a description long enough to fold behind "see more" on a phone screen. ${"More words. ".repeat(30)}</description>
 <itunes:image href="${base}/art.png"/>${items}</channel></rss>`;
+}
+
+let photo;
+// Something for JPEG to chew on, so the original is as heavy as a real photo.
+const NOISE = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8"/></filter><rect width="2400" height="1600" fill="#7c5cff"/><rect width="2400" height="1600" filter="url(#n)" opacity="0.4"/></svg>`;
+
+// As Mastodon publishes them: posts have no <title>.
+function socialFeed(name) {
+  const post = `${base}/@${name}/113000000000000001`;
+  return `<?xml version="1.0"?><rss version="2.0"><channel>
+<title>${name}</title><description>Public posts from @${name}@example.social</description><link>${base}/@${name}</link>
+<item><guid isPermaLink="true">${post}</guid><link>${post}</link>
+<pubDate>${new Date(Date.now() - 3600000).toUTCString()}</pubDate>
+<description>&lt;p&gt;The night train to Marrakesh is back. Twelve hours, one very good mint tea.&lt;/p&gt;</description></item>
+</channel></rss>`;
 }
 
 function emptyFeed(title) {
@@ -130,6 +146,12 @@ http
         noCors,
       });
     }
+    if (url.pathname === "/photo.jpg") {
+      photo ??= await sharp(Buffer.from(NOISE)).jpeg({ quality: 95 }).toBuffer();
+      return send(res, 200, "image/jpeg", photo);
+    }
+    if (url.pathname === "/@alice.rss")
+      return send(res, 200, "application/rss+xml", socialFeed("alice"));
     if (url.pathname === "/art.png") return send(res, 200, "image/png", PNG);
     const podcast = url.pathname.match(/^\/podcast\/([\w-]+)\.xml$/);
     if (podcast)

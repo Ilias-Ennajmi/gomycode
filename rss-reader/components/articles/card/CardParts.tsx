@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import { AlarmClock, Archive, ArchiveRestore, Bookmark, ChevronDown, Layers } from "lucide-react";
-import { cn, formatRelativeTime, readingTime, stripHtml } from "@/lib/utils";
+import { cn, formatRelativeTime, stripHtml } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import type { ArticleSummary } from "@/lib/types";
 import { SnoozeMenu, isSnoozed } from "@/components/articles/SnoozeMenu";
 import { clock, durationLabel } from "@/lib/hooks/useVideo";
+import { minutesToRead, useReadingSpeed } from "@/lib/reading-speed";
+import { picture } from "@/lib/picture";
 
 export function CardActions({
   article,
@@ -176,6 +178,7 @@ export function QuickLook({
   article: ArticleSummary;
   sourceName: string;
 }) {
+  const { wpm } = useReadingSpeed();
   const [broken, setBroken] = React.useState(false);
   const text = (article.aiSummary || stripHtml(article.summary || article.content || "")).slice(
     0,
@@ -185,15 +188,13 @@ export function QuickLook({
     ? durationLabel(article.durationSeconds)
     : article.audioUrl || article.isVideo
       ? null
-      : article.readingMinutes
-        ? `${article.readingMinutes} min`
-        : readingTime(article.content || article.summary);
+      : `${minutesToRead(article, wpm)} min`;
   return (
     <div className="mb-2 border-b px-3 pb-3">
       {article.imageUrl && !broken && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={article.imageUrl}
+          src={picture(article.imageUrl, 640)}
           alt=""
           referrerPolicy="no-referrer"
           onError={() => setBroken(true)}

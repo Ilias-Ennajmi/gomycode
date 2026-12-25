@@ -4,7 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Bookmark, BookOpen, Check, PartyPopper, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
-import { cn, formatRelativeTime, readingTime, stripHtml } from "@/lib/utils";
+import { cn, formatRelativeTime, stripHtml } from "@/lib/utils";
 import { durationLabel } from "@/lib/hooks/useVideo";
 import { toggleArticleRead, toggleArticleSaved } from "@/lib/hooks/useArticles";
 import { useBackToClose } from "@/lib/hooks/useHistorySync";
@@ -13,6 +13,8 @@ import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import { articleSource } from "@/components/articles/ArticleCard";
 import type { ArticleSummary } from "@/lib/types";
 import { tr, useT } from "@/lib/i18n";
+import { minutesToRead, useReadingSpeed } from "@/lib/reading-speed";
+import { picture } from "@/lib/picture";
 
 // Triage: the unread of a list, one at a time, sorted in a few seconds each. Swipe left
 // (or ←) to skip it, marked read; right (or →) to keep it for Later; Enter to open it.
@@ -243,6 +245,7 @@ export function TriageMode({
 }
 
 function TriageCard({ article }: { article: ArticleSummary }) {
+  const { wpm } = useReadingSpeed();
   const [broken, setBroken] = React.useState(false);
   const source = articleSource(article);
   const text = (article.aiSummary || stripHtml(article.summary || article.content || "")).slice(
@@ -253,15 +256,13 @@ function TriageCard({ article }: { article: ArticleSummary }) {
     ? durationLabel(article.durationSeconds)
     : article.audioUrl || article.isVideo
       ? null
-      : article.readingMinutes
-        ? `${article.readingMinutes} min`
-        : readingTime(article.content || article.summary);
+      : `${minutesToRead(article, wpm)} min`;
   return (
     <>
       {article.imageUrl && !broken && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={article.imageUrl}
+          src={picture(article.imageUrl, 1080)}
           alt=""
           draggable={false}
           referrerPolicy="no-referrer"

@@ -149,6 +149,8 @@ export async function followSource(
     : parsed.meta.siteUrl || source.feedUrl;
   const [faviconUrl, categoryId] = await Promise.all([
     source.faviconUrl ??
+      // A Mastodon feed's picture is the person; the site's icon is everyone's.
+      (/\/@[\w.-]+\.rss$/.test(source.feedUrl) ? parsed.meta.coverUrl : undefined) ??
       (iconFrom ? discoverFaviconUrl(iconFrom).catch(() => undefined) : undefined),
     categoryIdFor(input),
   ]);
