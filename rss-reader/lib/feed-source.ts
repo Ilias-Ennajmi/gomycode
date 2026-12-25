@@ -1,5 +1,6 @@
 import type { FeedType } from "@prisma/client";
-import { discoverFeedUrl } from "@/lib/rss";
+import { discoverFeedUrl, isFeed } from "@/lib/rss";
+import { blueskyAvatar, mastodonProfileFeed, socialAccount } from "@/lib/social";
 import { isYouTubeFeedUrl, isYouTubeUrl, resolveYouTubeChannel } from "@/lib/youtube";
 import { applePodcastId, resolveApplePodcast } from "@/lib/podcast";
 
@@ -34,6 +35,14 @@ export function feedTypeForUrl(feedUrl: string): FeedType {
 
 /** Resolves a pasted URL (site, feed, or YouTube channel/video) to a feed. */
 export async function resolveSource(input: string): Promise<ResolvedSource> {
+  // Bluesky and Mastodon accounts, by handle or link.
+  const account = socialAccount(input);
+  if (account) {
+    const faviconUrl =
+      account.network === "bluesky" ? await blueskyAvatar(account.handle) : undefined;
+    return { feedUrl: account.feedUrl, type: "rss", faviconUrl };
+  }
+
   const url = normalizeInputUrl(input);
 
   if (isYouTubeUrl(url)) {
@@ -46,6 +55,9 @@ export async function resolveSource(input: string): Promise<ResolvedSource> {
     const show = await resolveApplePodcast(url);
     if (show) return { feedUrl: show.feedUrl, type: "podcast", faviconUrl: show.artworkUrl };
   }
+
+  const profileFeed = mastodonProfileFeed(url);
+  if (profileFeed && (await isFeed(profileFeed))) return { feedUrl: profileFeed, type: "rss" };
 
   const feedUrl = await discoverFeedUrl(url);
   return { feedUrl, type: feedTypeForUrl(feedUrl) };

@@ -1229,6 +1229,21 @@ export const FR: Record<string, string> = {
   "Search settings": "Rechercher dans les réglages",
   "No setting matches": "Aucun réglage ne correspond",
   "Open settings": "Ouvrir les réglages",
+  "Reading speed": "Vitesse de lecture",
+  "words a minute": "mots par minute",
+  "Learned from what you read:": "Apprise de vos lectures :",
+  "Learned as you read. Until then, 220 words a minute.":
+    "Apprise au fil de vos lectures. D’ici là, 220 mots par minute.",
+  Calm: "Calme",
+  Average: "Moyenne",
+  Fast: "Rapide",
+  "min left": "min restantes",
+  "Your own reading speed": "Votre propre vitesse de lecture",
+  "Settings → Reading comfort → Reading speed":
+    "Réglages → Confort de lecture → Vitesse de lecture",
+  "Follow Bluesky and Mastodon accounts": "Suivre des comptes Bluesky et Mastodon",
+  "Add → Browse, then type @name@server or name.bsky.social":
+    "Ajouter → Parcourir, puis saisissez @nom@serveur ou nom.bsky.social",
   "Mark everything above as read": "Marquer tout ce qui est au-dessus comme lu",
   "Nothing unread above": "Rien de non lu au-dessus",
   "marked read": "marqués comme lus",

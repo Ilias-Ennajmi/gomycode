@@ -13,6 +13,7 @@ import {
 } from "@/components/audio/PlayerControls";
 import { useVideoExtras } from "@/lib/hooks/useVideo";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /** Three little bars dancing on the artwork while something plays. */
 function Equalizer() {
@@ -108,7 +109,7 @@ export function NowPlayingBar() {
             <span className="relative shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={episode.imageUrl}
+                src={picture(episode.imageUrl, 160)}
                 alt=""
                 referrerPolicy="no-referrer"
                 className="h-11 w-11 rounded-lg object-cover shadow-sm"

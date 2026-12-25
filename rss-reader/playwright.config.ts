@@ -63,6 +63,8 @@ export default defineConfig({
         // No outside AI or push in tests.
         GEMINI_API_KEY: "",
         VAPID_PRIVATE_KEY: "",
+        // The fixtures' pictures come from this machine, which is refused otherwise.
+        ALLOW_PRIVATE_FETCH: "1",
         // Highlight exports go to the fixtures' stand-ins (e2e/fixture-server.mjs).
         READWISE_API_URL: `${process.env.FIXTURES_URL}/readwise`,
         NOTION_API_URL: `${process.env.FIXTURES_URL}/notion`,

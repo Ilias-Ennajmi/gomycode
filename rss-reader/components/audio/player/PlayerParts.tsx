@@ -8,6 +8,7 @@ import { episodeOf, useAudio, type Episode } from "@/components/audio/AudioProvi
 import type { ArticleSummary } from "@/lib/types";
 import { usePlayerTime } from "@/components/audio/PlayerControls";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /** Before it plays: where it stopped as a line, and one big button to start. */
 export function IdleControls({ episode, savedAt }: { episode: Episode; savedAt: number }) {
@@ -65,7 +66,7 @@ export function SuggestedNext({
         {article.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={article.imageUrl}
+            src={picture(article.imageUrl, 160)}
             alt=""
             className="h-14 w-14 shrink-0 rounded-lg object-cover"
           />

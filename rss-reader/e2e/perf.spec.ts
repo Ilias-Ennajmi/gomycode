@@ -15,7 +15,8 @@ test("opening the app asks for what the first screen needs, and no more", async 
   const fonts: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname.startsWith("/api/")) api.push(url.pathname);
+    // Pictures come through /api/image, one per card on screen: not data calls.
+    if (url.pathname.startsWith("/api/") && url.pathname !== "/api/image") api.push(url.pathname);
     if (request.resourceType() === "font") fonts.push(url.pathname);
   });
   await openApp(page);

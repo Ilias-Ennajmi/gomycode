@@ -5,6 +5,7 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import type { NewsStory } from "@/lib/hooks/useNews";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /** A story picture, or a tinted cover when there is none or the site refuses to serve it. */
 export function StoryImage({
@@ -32,7 +33,7 @@ export function StoryImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={picture(src, 640)}
       alt={alt}
       loading="lazy"
       referrerPolicy="no-referrer"

@@ -12,6 +12,7 @@ import { haptic } from "@/lib/native";
 import { fillBudget, startSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import type { ArticleSummary } from "@/lib/types";
+import { picture } from "@/lib/picture";
 
 // "Got 5 minutes?": pick the time, see the pile as cards (from what you saved for Later
 // first, then the best of For You; or Later alone, opened from the Later tab), swap any card
@@ -231,7 +232,7 @@ function PileCard({
           {article.imageUrl && !broken ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={article.imageUrl}
+              src={picture(article.imageUrl, 640)}
               alt=""
               referrerPolicy="no-referrer"
               onError={() => setBroken(true)}

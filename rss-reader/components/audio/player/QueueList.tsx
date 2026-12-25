@@ -8,6 +8,7 @@ import { durationLabel } from "@/lib/hooks/useVideo";
 import { haptic } from "@/lib/native";
 import { useAudio } from "@/components/audio/AudioProvider";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /** Up next, reorderable by dragging the handle; a row's × removes it. */
 export function QueueList() {
@@ -78,7 +79,7 @@ export function QueueList() {
               {item.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={item.imageUrl}
+                  src={picture(item.imageUrl, 160)}
                   alt=""
                   className="h-10 w-10 shrink-0 rounded-lg object-cover"
                 />

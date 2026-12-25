@@ -23,6 +23,7 @@ import { parseSearchQuery } from "@/lib/search-query";
 import { sqlName } from "@/lib/db";
 import { getVideoPrefs } from "@/lib/video-prefs";
 import { reportProblem } from "@/lib/errlog";
+import { DEFAULT_WPM } from "@/lib/wpm";
 
 export const dynamic = "force-dynamic";
 
@@ -242,12 +243,12 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** Minutes to read everything in the Later queue (~220 words a minute, ~6 characters a word). */
+/** Minutes to read everything in the Later queue (at the usual speed, ~6 characters a word). */
 async function laterQueueMinutes() {
   const rows = await prisma.$queryRaw<{ chars: bigint | null }[]>(Prisma.sql`
     SELECT sum(length(regexp_replace(coalesce("fullContent", "content", "summary", ''), '<[^>]*>', ' ', 'g'))) AS chars
     FROM ${sqlName("Article")}
     WHERE "isSaved" AND "archivedAt" IS NULL AND ("snoozedUntil" IS NULL OR "snoozedUntil" <= now())
   `);
-  return Math.round(Number(rows[0]?.chars ?? 0) / 6 / 220);
+  return Math.round(Number(rows[0]?.chars ?? 0) / 6 / DEFAULT_WPM);
 }

@@ -7,10 +7,22 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 
 // Bump the version when there's something new to say; the sheet shows once per version.
-export const WHATS_NEW_VERSION = "2026.12.10";
+export const WHATS_NEW_VERSION = "2026.12.25";
 const SEEN_KEY = "whats-new-seen";
 
 export const WHATS_NEW: { title: string; text: string }[] = [
+  {
+    title: "Minutes that match how you read",
+    text: "Reading times now follow your own speed, learned from the articles you read to the end. Prefer to set it yourself? Settings → Reading comfort → Reading speed.",
+  },
+  {
+    title: "Follow Bluesky and Mastodon",
+    text: "In Discover, type a handle like @name@mastodon.social or name.bsky.social and follow the account like any other source.",
+  },
+  {
+    title: "Lighter pictures",
+    text: "Pictures are shrunk to the size they're shown at before they reach your phone, so lists load faster and use less data.",
+  },
   {
     title: "Settings you can search and fold",
     text: "Settings has a search box now, and every section folds away by tapping its name. The bars over your lists are solid instead of blurred, which scrolls smoother on phones.",

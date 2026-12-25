@@ -34,6 +34,7 @@ import { ContinueBlock, HomeCustomise, TidyBlock } from "@/components/today/Home
 import { ListenBar, ListenButton, useSpeech } from "@/components/articles/ListenButton";
 import type { Briefing } from "@/lib/digest";
 import { useT, tr } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 /** The briefing as something to read aloud: the big picture, then each top story. */
 function briefingSpeech(briefing: Briefing) {
@@ -474,7 +475,7 @@ function CoverStory({ story, onOpen }: { story: BriefStory; onOpen: (articleId: 
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={story.imageUrl!}
+        src={picture(story.imageUrl!, 1080)}
         alt=""
         referrerPolicy="no-referrer"
         className="aspect-[4/5] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03] sm:aspect-[16/10]"

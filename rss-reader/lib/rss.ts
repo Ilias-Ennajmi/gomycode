@@ -6,6 +6,7 @@ import {
   youTubeVideoId,
 } from "@/lib/youtube";
 import { unwrapBingLink } from "@/lib/discover/topics";
+import { isSocialPost, postHtml, postTitle } from "@/lib/social";
 
 // Feed-level fields come straight from xml2js, so any of them can be a string,
 // an array of strings, or an object ({ _: text } / { url } / { $: { href } }).
@@ -243,7 +244,7 @@ async function parseFeedXml(xml: string, url: string): Promise<ParsedFeed> {
   // Podcasts: the show's square artwork is the best picture of it.
   const artwork = itunesImageUrl(feed["itunes:image"]);
   const meta: ParsedFeedMeta = {
-    title: plainTitle(feed.title) || url,
+    title: plainTitle(feed.title)?.replace(/ - Bluesky$/, "") || url,
     description: firstText(feed.description),
     siteUrl: firstText(feed.link),
     coverUrl:
@@ -266,7 +267,7 @@ async function parseFeedXml(xml: string, url: string): Promise<ParsedFeed> {
       const rawDate = item.isoDate || item.pubDate;
       const publishedAt = rawDate ? new Date(rawDate) : new Date();
       const videoId = youTubeVideoId(link);
-      const content = videoId
+      const body = videoId
         ? undefined
         : item["content:encoded"] || item.content || firstText(item.itunesSummary) || undefined;
       const summary = videoId
@@ -275,8 +276,12 @@ async function parseFeedXml(xml: string, url: string): Promise<ParsedFeed> {
           firstText(item.summary) ||
           firstText(item.itunesSummary)?.replace(/<[^>]+>/g, " ");
 
+      const post = isSocialPost(link);
+      const content = post && body && !/<\w+[^>]*>/.test(body) ? postHtml(body) : body;
+
       return {
-        title: plainTitle(item.title) || "Untitled",
+        // Posts (and some notes) have no title: their first words do the job.
+        title: plainTitle(item.title) || postTitle(summary) || "Untitled",
         link,
         summary: summary ? summary.slice(0, 500) : undefined,
         content,
@@ -335,6 +340,15 @@ async function channelPageFeed(channelId: string): Promise<ParsedFeed> {
       isVideo: true,
     })),
   };
+}
+
+/** Whether an address answers with a feed. */
+export async function isFeed(url: string) {
+  try {
+    return looksLikeFeed((await download(url)).text);
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -23,6 +23,7 @@ import { toPhrases, type Phrase } from "@/lib/phrases";
 import type { ArticleSummary, TimedText } from "@/lib/types";
 import type { DiscussionThread } from "@/app/api/articles/[id]/discussion/route";
 import { useT } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 // The cards under a player (podcast or video), the way music and podcast apps lay out an
 // episode: each one a titled block that folds shut with its chevron, remembered (and synced)
@@ -61,7 +62,7 @@ export function Art({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={picture(src, 640)}
       alt=""
       referrerPolicy="no-referrer"
       onError={() => setBroken(true)}
@@ -515,7 +516,7 @@ export function MediaRow({
                 {article.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={article.imageUrl}
+                    src={picture(article.imageUrl, 320)}
                     alt=""
                     loading="lazy"
                     referrerPolicy="no-referrer"

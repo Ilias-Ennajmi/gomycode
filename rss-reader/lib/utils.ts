@@ -45,18 +45,12 @@ export function formatDateSeparator(date: Date | string): string {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
-const WORDS_PER_MINUTE = 200;
-
-/** "3 min read" based on ~200 words/minute */
-export function readingTime(content?: string | null): string {
-  if (!content) return "1 min read";
-  const words = content.replace(/<[^>]*>/g, " ").trim().split(/\s+/).filter(Boolean).length;
-  return `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min read`;
-}
-
 export function stripHtml(html?: string | null): string {
   if (!html) return "";
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function getInitial(title: string): string {

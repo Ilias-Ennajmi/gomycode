@@ -19,6 +19,7 @@ import { useReaderState } from "@/lib/hooks/useReaderState";
 import { FeedFavicon } from "@/components/shared/FeedFavicon";
 import type { ArticleSummary } from "@/lib/types";
 import { useT, tr } from "@/lib/i18n";
+import { picture } from "@/lib/picture";
 
 const RATES = [1, 1.25, 1.5, 0.85];
 
@@ -251,7 +252,11 @@ export function ListenLater({
         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 text-primary">
           {current.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={current.imageUrl} alt="" className="h-full w-full object-cover" />
+            <img
+              src={picture(current.imageUrl, 160)}
+              alt=""
+              className="h-full w-full object-cover"
+            />
           ) : (
             <Headphones className="h-5 w-5" />
           )}

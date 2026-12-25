@@ -17,6 +17,7 @@ import {
   removeDownload,
   useDownloads,
 } from "@/lib/downloads";
+import { picture } from "@/lib/picture";
 
 // Episodes kept on the device: the player's download button, and the list of what's saved
 // (Podcasts → ⋯ → Downloads). See lib/downloads.ts.
@@ -156,7 +157,11 @@ export function DownloadsSheet({
                   <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
                     {episode.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={episode.imageUrl} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={picture(episode.imageUrl, 160)}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
                     )}
                     <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
                       <Play className="h-4 w-4 fill-current" />
