@@ -26,6 +26,11 @@ interface Feature {
 
 export const FEATURES: Feature[] = [
   {
+    title: "Home-screen widget",
+    where: "Settings → App → Home-screen widget (Android app 1.3.0)",
+    words: "android widget launcher top stories later",
+  },
+  {
     title: "Your own reading speed",
     where: "Settings → Reading comfort → Reading speed",
     words: "words per minute wpm time estimate minutes fast slow",

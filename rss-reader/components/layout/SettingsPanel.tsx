@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { useAiStatus, type AiStatus } from "@/lib/hooks/useAi";
 import { WhatsNew } from "@/components/layout/WhatsNew";
 import { SystemSheet } from "@/components/layout/SystemSheet";
+import { WidgetSettings } from "@/components/layout/WidgetSettings";
 import { SPEED_CHOICES, useReadingSpeed } from "@/lib/reading-speed";
 import { SWIPE_CHOICES, type SwipeAction } from "@/lib/swipe";
 import { useT, type Locale } from "@/lib/i18n";
@@ -498,6 +499,7 @@ export function SettingsPanel({
 
           <Section title={t("App")}>
             <AppRow />
+            <WidgetSettings />
             <PasskeySettings />
             <Row
               icon={Cpu}

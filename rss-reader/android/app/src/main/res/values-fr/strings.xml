@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widgetDescription">Vos principaux articles et votre liste À lire</string>
+    <string name="widgetConnect">Appuyez pour connecter le widget dans les Réglages</string>
+    <string name="widgetConnected">Widget connecté</string>
+    <string name="widgetEmpty">Rien de nouveau pour le moment</string>
+    <string name="widgetOffline">Reader est injoignable pour le moment</string>
+    <string name="widgetRefresh">Actualiser</string>
+    <string name="widgetLater">%1$d à lire</string>
+</resources>

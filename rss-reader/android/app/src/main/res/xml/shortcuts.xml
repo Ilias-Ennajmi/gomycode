@@ -86,4 +86,16 @@
             android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:targetPackage="io.github.iliasennajmi.reader" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_snoozed"
+        android:shortcutId="snoozed"
+        android:shortcutLongLabel="@string/shortcutSnoozedLong"
+        android:shortcutShortLabel="@string/shortcutSnoozed">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://rss-reader-jet.vercel.app/reader?view=snoozed&amp;source=android"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="io.github.iliasennajmi.reader" />
+    </shortcut>
 </shortcuts>

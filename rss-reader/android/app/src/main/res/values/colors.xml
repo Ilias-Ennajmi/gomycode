@@ -5,4 +5,9 @@
     <color name="barColorDark">#14161B</color>
     <color name="splashBackground">#14161B</color>
     <color name="brand">#7C3AED</color>
+    <!-- The widget sits on the home screen, so it follows the phone's own theme (values-night). -->
+    <color name="widgetBackground">#FFFFFF</color>
+    <color name="widgetText">#18181B</color>
+    <color name="widgetMuted">#63636B</color>
+    <color name="widgetAccent">#6D28D9</color>
 </resources>

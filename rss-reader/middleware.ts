@@ -9,6 +9,8 @@ const PUBLIC_PATHS = [
   "/api/refresh/tick",
   "/api/videos/tick",
   "/api/health",
+  // The Android widget brings its own read-only key, checked in the route (lib/widget.ts).
+  "/api/widget",
 ];
 
 function isApi(pathname: string) {

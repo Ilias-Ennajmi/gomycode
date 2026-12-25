@@ -335,7 +335,7 @@ main screens in French and fails on everyday English words. `tr()` is the
 same lookup outside components (toasts, helpers). `tests/i18n.test.ts` fails when a
 `t("…")`/`tr("…")` literal has no French entry; labels passed through props
 (`MediaCard` titles, `ActionButton`/`RoundButton` labels) are translated where they're
-drawn, so add those keys by hand. _Android_ 1.2.0 adds Podcasts and Review shortcuts (needs signing, see
+drawn, so add those keys by hand. _Android_ 1.3.0 adds the widget and the Snoozed shortcut (needs signing, see
 `android/README.md`).
 
 **Swipes and marking read** (`lib/swipe.ts`, `lib/scroll-read.ts`, `usePersonal`). With
@@ -538,6 +538,31 @@ after opening on a phone, never in automated browsers (`navigator.webdriver`), a
 while swipes are off. Blur is kept only on small floating pills; full-width bars and dialog
 overlays are solid, so don't add `backdrop-blur` to anything that sits over a scrolling list.
 
+**Reading speed** (`lib/reading-speed.ts`, `lib/wpm.ts`). The server counts `words` and the
+device turns them into minutes (`minutesToRead`, `useReadingSpeed`): the synced
+`reading-speed` pref ("auto" or words a minute) or, on auto, the median of the last 20
+sittings once there are 5 (`reading-speed-samples`). `useSpeedSampler` times an article only
+while it's in view with some sign of life, ignores jumps of more than 25 %, and drops the
+sitting if it was listened to. Never divide by a words-a-minute number of your own.
+
+**Social accounts** (`lib/social.ts`). `@name@server`, `name.bsky.social`, `@domain.tld` and
+bsky.app links resolve to the RSS feed both networks publish; `server/@name` links try
+`….rss`. Posts have no title (`postTitle` makes one) and no page behind them (`isSocialPost`:
+the reader never fetches "the full article"). Written from the published formats and tested
+with fixtures: the sandbox can't reach either network.
+
+**Pictures** (`lib/picture.ts`, `/api/image`). Show remote pictures with
+`picture(url, width)`: the route shrinks them to WebP at 160/320/640/1080 with sharp and the
+device keeps them for a month. It only fetches public addresses (`fetchPublic` checks the
+DNS answer and every redirect) and answers with a redirect to the original whenever it can't
+do better. No Vercel image optimisation, so no monthly cap.
+
+**Android widget** (`android/…/ReaderWidget.java`, `lib/widget.ts`, `/api/widget`). Native
+code has no session, so it has its own read-only key: Settings → App → Home-screen widget
+(only shown in app 1.3.0 or later) makes one and hands it over with an `intent:` link
+addressed to the app's package; the server keeps the hash, a new key replaces the old, and
+Disconnect removes it. `/api/widget` is public in `middleware.ts` and checks the key itself.
+
 **Untrusted HTML** (`lib/html-limits.ts`). Pages and feeds are parsed through `parseFragment`
 / `readHtml`, never `parseHTML` directly: over 3 million characters or 1,000 nested tags, a
 document is reduced to its words (the parser's time explodes on deep nesting, and linkedom
@@ -726,6 +751,9 @@ Built in this order (see `git log -- rss-reader`):
     dependency fixes, indexes for the hourly media queue, topics rewritten only when they
     change.
 
+36. Reading speed learned per reader, Bluesky and Mastodon sources, pictures at their shown
+    size, Android 1.3.0 (widget, Snoozed shortcut; needs signing).
+
 ## Open ideas (not built yet)
 
-- Android shortcut for Snoozed (needs a new APK; Search and Highlights already have one).
+- Tidying the reader's Android widget: choosing what it shows, and a larger layout.
