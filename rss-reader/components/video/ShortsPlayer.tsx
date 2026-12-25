@@ -167,7 +167,7 @@ export function ShortsPlayer({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("wheel", onWheel);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [go, onClose]);
 
   function togglePlay() {

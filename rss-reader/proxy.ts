@@ -24,7 +24,7 @@ async function isCronRequest(request: NextRequest) {
   return safeEqual(header, `Bearer ${secret}`);
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (!isAuthConfigured()) {

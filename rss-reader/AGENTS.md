@@ -40,7 +40,7 @@ app/
     refresh/             fetch all stale feeds (cron: Bearer CRON_SECRET); refresh/tick is the public hourly ping
     weather/             Open-Meteo forecast, location from Vercel IP headers or saved city
     ai/                  AI status
-middleware.ts            password gate (session cookie signed with APP_PASSWORD + AUTH_SECRET)
+proxy.ts                 password gate (Next 16's name for middleware) (session cookie signed with APP_PASSWORD + AUTH_SECRET)
 components/
   layout/                AppShell (panes, dialogs), TopBar (tabs, unread counts, "+" menu), SettingsPanel
   articles/              ArticleList, ArticleCard (swipe, list/cards layout), ArticleReader (next/prev, listen, resume), SnoozeMenu
@@ -87,7 +87,7 @@ version) and tests it on an emulator (screenshots and `summary.txt` in the `andr
 is never committed or given to CI. Bump `appVersionCode`/`appVersionName` in
 `android/app/build.gradle` for every release. The web side:
 
-- `public/.well-known/assetlinks.json` must stay public (excluded in `middleware.ts`) and
+- `public/.well-known/assetlinks.json` must stay public (excluded in `proxy.ts`) and
   keep the signing key's SHA-256, or the app shows a browser bar.
 - `/share` saves links shared from other apps; `?view=`, `?article=` and `?add=1` open parts
   of the app (shortcuts, deep links).
@@ -561,7 +561,7 @@ do better. No Vercel image optimisation, so no monthly cap.
 code has no session, so it has its own read-only key: Settings → App → Home-screen widget
 (only shown in app 1.3.0 or later) makes one and hands it over with an `intent:` link
 addressed to the app's package; the server keeps the hash, a new key replaces the old, and
-Disconnect removes it. `/api/widget` is public in `middleware.ts` and checks the key itself.
+Disconnect removes it. `/api/widget` is public in `proxy.ts` and checks the key itself.
 
 **Untrusted HTML** (`lib/html-limits.ts`). Pages and feeds are parsed through `parseFragment`
 / `readHtml`, never `parseHTML` directly: over 3 million characters or 1,000 nested tags, a
@@ -575,8 +575,8 @@ the reader summarises its description instead.
 arrived, and `LocaleProvider` redraws when it does. Tests import the table from
 `@/lib/i18n-fr`, never from `@/lib/i18n` (a static import would pull it into the main
 bundle). `NowPlayingSheet` is loaded by `AppShell` the first time the player is opened.
-Check the effect of a change with `NEXT_DIST_DIR=.next-build npm run build` (the
-`/reader` line is the first-load size) and `git checkout tsconfig.json` afterwards.
+The JavaScript budget is in
+`e2e/perf.spec.ts` (run with `CI=1` against `npm run build`): Next 16 no longer prints sizes.
 
 **Where the big files went.** The parts that don't hold a component's state moved out of
 the five largest components: `components/articles/card/CardParts.tsx` (from `ArticleCard`:
@@ -590,7 +590,8 @@ state (500–850 lines each): split further only along a seam that has its own s
 
 ## Gotchas learned the hard way
 
-- **Next.js 15.** Route `params` are promises (`props: { params: Promise<{ id: string }> }`,
+- **Next.js 16.** The password gate is `proxy.ts` (`export async function proxy`), builds use
+  Turbopack, `npm run lint` is plain ESLint (`eslint.config.mjs`). Route `params` are promises (`props: { params: Promise<{ id: string }> }`,
   then `await props.params`), `fetch` isn't cached unless asked, and React 19 refs include
   `null` (`RefObject<HTMLElement | null>`). Read request bodies with `readJson` from
   `lib/http.ts`: a cut-off body throws `BadRequest`, which routes answer with 400
@@ -753,6 +754,8 @@ Built in this order (see `git log -- rss-reader`):
 
 36. Reading speed learned per reader, Bluesky and Mastodon sources, pictures at their shown
     size, Android 1.3.0 (widget, Snoozed shortcut; needs signing).
+
+37. Next.js 16.
 
 ## Open ideas (not built yet)
 
